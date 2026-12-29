@@ -91,8 +91,8 @@ object Api {
   fun login(base: String, user: String, pass: String): JSONObject =
     call(base, "/login", "POST", JSONObject().put("username", user).put("password", pass).put("device", android.os.Build.MODEL))
 
-  fun orders(base: String, token: String, n: Int = 50, quick: Boolean = false): List<Order> {
-    val a = call(base, "/orders?per_page=$n", token = token, quick = quick).getJSONArray("orders")
+  fun orders(base: String, token: String, n: Int = 50, quick: Boolean = false, page: Int = 1): List<Order> {
+    val a = call(base, "/orders?per_page=$n&page=$page&_=${System.currentTimeMillis()}", token = token, quick = quick).getJSONArray("orders")
     return (0 until a.length()).map { Order.fromJson(a.getJSONObject(it)) }
   }
 
@@ -133,7 +133,7 @@ object Site {
   fun logout(ctx: Context) {
     val s = Store(ctx); val t = s.token; val b = s.base
     if (t != null) Thread { Api.logout(b, t) }.start()
-    s.logout()
+    s.logout(); History.clear(ctx)
   }
 }
 
@@ -209,15 +209,21 @@ class Store(ctx: Context) {
 
   // the last list is shown at once when the app opens, while the fresh one loads
   fun saveOrders(l: List<Order>) {
+    p.edit().putString("orders", pack(l)).apply()
+  }
+
+  fun loadOrders(): List<Order> = unpack(p.getString("orders", "[]")!!)
+
+  fun pack(l: List<Order>): String {
     val a = JSONArray()
     l.forEach { a.put(JSONObject().put("id", it.id).put("n", it.number).put("l", it.label).put("k", it.kind).put("c", it.name).put("e", it.email)
       .put("a", it.amount).put("d", it.date).put("p", it.phone).put("i", JSONArray(it.items)).put("u", it.adminUrl)
       .put("t", it.total).put("cr", it.created).put("cu", it.cur).put("sk", it.statusKey)) }
-    p.edit().putString("orders", a.toString()).apply()
+    return a.toString()
   }
 
-  fun loadOrders(): List<Order> = try {
-    val a = JSONArray(p.getString("orders", "[]")!!)
+  fun unpack(json: String): List<Order> = try {
+    val a = JSONArray(json)
     (0 until a.length()).map {
       val o = a.getJSONObject(it); val ia = o.optJSONArray("i")
       Order(o.getInt("id"), o.optString("n"), o.optString("l"), o.optString("k"), o.optString("c"), o.optString("e"), Order.money(o.optDouble("t"), o.optString("cu")), o.optString("d"),

@@ -28,11 +28,11 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
-  private lateinit var s: Store
-  private lateinit var p: Palette
+  internal lateinit var s: Store
+  internal lateinit var p: Palette
   private val io = Executors.newFixedThreadPool(3)
   private val ui = Handler(Looper.getMainLooper())
-  private var orders = listOf<Order>()
+  internal var orders = listOf<Order>()
   private var filter = "all"
   private var query = ""
   private var tab = 0
@@ -114,10 +114,10 @@ class MainActivity : Activity() {
     // a white rounded card sits behind the mark -- it reads cleanly against the dark splash
     // background, with the glowing rings still visible around its edges
     val logoCard = View(this).apply { background = pill(Color.WHITE, 30); elevation = dp(10).toFloat() }
-    val logo = ImageView(this).apply { setImageResource(R.drawable.ic_splash_mark) }
+    val logo = ImageView(this).apply { setImageResource(R.drawable.ic_splash_mark); elevation = dp(11).toFloat() }
     // the diagonal light bar that will sweep across the logo once
     val shine = View(this).apply {
-      rotation = 18f; alpha = 0f
+      rotation = 18f; alpha = 0f; elevation = dp(12).toFloat(); outlineProvider = null
       background = android.graphics.drawable.GradientDrawable(
         android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
         intArrayOf(0x00FFFFFF, 0x66FFFFFF, 0x00FFFFFF)
@@ -249,7 +249,7 @@ class MainActivity : Activity() {
       addView(navBar, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
     }
     setContentView(root(col))
-    if (orders.isEmpty()) orders = s.loadOrders()
+    if (orders.isEmpty()) orders = History.merge(this, s.loadOrders())
     selectTab(tab)
     load(true)
   }
@@ -261,16 +261,12 @@ class MainActivity : Activity() {
     setPadding(dp(20), 0, dp(20), dp(20))
     val bar = LinearLayout(context).apply {
       // flat, solid bar -- Telegram-style, not glass/translucent
-      background = pill(p.card, 26, 1, p.line); elevation = dp(10).toFloat(); setPadding(0, dp(12), 0, dp(12))
+      background = pill(p.card, 26, 1, p.line); setPadding(0, dp(12), 0, dp(12))
       listOf(Triple("خانه", R.drawable.i_home, 0), Triple("سفارش‌ها", R.drawable.i_list, 1), Triple("آمار", R.drawable.i_chart, 2), Triple("تنظیمات", R.drawable.i_gear, 3)).forEach { (name, res, i) ->
         // the icon itself is a fixed 20dp glyph inside a 38dp circular badge, so the badge stays a true circle, never a stretched pill
         val icon = glyph(res, p.sub)
         val holder = FrameLayout(context).apply {
           addView(icon, FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
-          // the orders tab gets a small pending-count badge, built hidden and filled in by refreshNav()
-          if (i == 1) addView(tv("", 9f, Color.WHITE, true).apply {
-            gravity = Gravity.CENTER; background = pill(0xFFE5484D.toInt(), 100); visibility = View.GONE
-          }, FrameLayout.LayoutParams(dp(16), dp(16), Gravity.TOP or Gravity.END).apply { topMargin = -dp(2); marginEnd = -dp(4) })
         }
         val item = LinearLayout(context).apply {
           orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; tag = i
@@ -293,10 +289,6 @@ class MainActivity : Activity() {
       holder.background = if (on) pill(p.accent, 100) else null   // radius clamps to half the badge's size, so this is always a true circle
       (holder.getChildAt(0) as ImageView).setColorFilter(if (on) p.onAccent else p.sub)
       label.setTextColor(if (on) p.text else p.sub)
-      if (holder.childCount > 1) (holder.getChildAt(1) as TextView).apply {
-        val n = orders.count { !it.done }
-        if (n > 0) { text = (if (n > 99) "۹۹+" else n.toString().fa()); visibility = View.VISIBLE } else visibility = View.GONE
-      }
     }
   }
 
@@ -314,8 +306,9 @@ class MainActivity : Activity() {
     if (manual) swipe?.isRefreshing = true
     io.execute {
       try {
-        val l = Checker.run(this, notify = false)
-        ui.post { if (l != null) orders = l; swipe?.isRefreshing = false; refreshViews(); refreshNav() }
+        val l = Checker.run(this)
+        val all = l?.let { History.merge(this, it) }
+        ui.post { if (all != null) orders = all; syncHistory(); swipe?.isRefreshing = false; refreshViews(); refreshNav() }
       } catch (e: Api.Fail) {
         ui.post {
           swipe?.isRefreshing = false
@@ -323,6 +316,13 @@ class MainActivity : Activity() {
         }
       }
     }
+  }
+
+  private var shownLimit = 60
+
+  // older orders are fetched a page at a time, with a pause, so the site is never hit hard
+  private fun syncHistory() {
+    History.sync(this) { all -> ui.post { if (shell) { orders = all; if (tab != 1) refreshViews() } } }
   }
 
   private fun openOrders(f: String, search: Boolean = false) {
@@ -399,14 +399,19 @@ class MainActivity : Activity() {
 
   private fun orderCard(o: Order): View = LinearLayout(this).apply {
     val vPad = if (s.compact) dp(10) to dp(8) else dp(14) to dp(12)
-    orientation = LinearLayout.VERTICAL; background = ripple(pill(p.card, 18, 1, p.line), p.text, 25); setPadding(dp(16), vPad.first, dp(16), vPad.second); elevation = dp(2).toFloat()
+    orientation = LinearLayout.VERTICAL; background = ripple(pill(p.card, 22, 1, p.line), p.text, 25); setPadding(dp(16), vPad.first, dp(16), vPad.second)
     fun line(a: TextView, b: View) = LinearLayout(context).apply {
       gravity = Gravity.CENTER_VERTICAL
       a.maxLines = 1; a.ellipsize = android.text.TextUtils.TruncateAt.END; a.textAlignment = View.TEXT_ALIGNMENT_VIEW_START
       addView(a, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(12) })
       addView(b)
     }
-    addView(line(tv(o.name.ifEmpty { "مشتری" }, 14f, p.text, true), tv(o.amount, 14f, p.text, true)))
+    val who = tv(o.name.ifEmpty { "مشتری" }, 14f, p.text, true).apply { setOnClickListener { showCustomer(o) } }
+    addView(LinearLayout(context).apply {
+      gravity = Gravity.CENTER_VERTICAL
+      addView(context.initial(o.name, 38).apply { setOnClickListener { showCustomer(o) } }, LinearLayout.LayoutParams(dp(38), dp(38)).apply { marginEnd = dp(10) })
+      addView(line(who, tv(o.amount, 14f, p.text, true)), LinearLayout.LayoutParams(0, -2, 1f))
+    })
     addView(line(tv(o.items.joinToString("، ").ifEmpty { "محصول نامشخص" }, 12f, p.sub), statusChip(o, 10f)),
       LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
     if (!s.compact) {
@@ -467,13 +472,8 @@ class MainActivity : Activity() {
     val box = homeBox ?: return
     box.removeAllViews()
     val cur = orders.firstOrNull()?.cur.orEmpty()
-    val sums = DoubleArray(7)
-    var paid = 0; var waiting = 0; var unfinished = 0
-    for (o in orders) {
-      val d = daysAgo(o.created); if (d < 0 || d > 6) continue
-      if (o.kind == "ok") sums[d] += o.total
-      if (d == 0) when (o.kind) { "ok" -> paid++; "info" -> waiting++; else -> unfinished++ }
-    }
+    val sums = DoubleArray(2); var count = 0
+    for (o in orders) { val d = daysAgo(o.created); if (d in 0..1 && o.done) { sums[d] += o.total; if (d == 0) count++ } }
     val header = LinearLayout(this).apply {
       gravity = Gravity.CENTER_VERTICAL
       background = pill(p.bg, 0); setPadding(dp(2), dp(4), dp(2), dp(8))
@@ -486,49 +486,25 @@ class MainActivity : Activity() {
       addView(iconBtn(R.drawable.i_refresh, p.text, p.card) { load(true) }, LinearLayout.LayoutParams(dp(42), dp(42)))
     }
     box.addView(header)
-    // sales card
-    fun mini(n: Int, t: String, kind: String) = LinearLayout(this).apply {
-      orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; background = ripple(pill(0x14FFFFFF, 14), Color.WHITE, 60); setPadding(dp(6), dp(9), dp(6), dp(9))
-      addView(tv(n.toString().fa(), 18f, Color.WHITE, true).apply { gravity = Gravity.CENTER })
-      addView(tv(t, 10f, Color.WHITE).apply { gravity = Gravity.CENTER })
-      setOnClickListener { openOrders(kind) }
+    val ink = 0xFF2A1F00.toInt()
+    val compare = if (sums[1] <= 0) "دیروز فروشی نداشتی" else {
+      val pct = Math.round((sums[0] - sums[1]) * 100 / sums[1]).toInt()
+      (if (pct >= 0) "▲ " else "▼ ") + "${Math.abs(pct)}٪".fa() + " نسبت به دیروز (" + moneyText(sums[1], cur) + ")"
     }
-    val trend: View? = if (sums[1] > 0) {
-      val pct = Math.round((sums[0] - sums[1]) / sums[1] * 100).toInt()
-      LinearLayout(this).apply {
-        gravity = Gravity.CENTER_VERTICAL; background = pill(0x14FFFFFF, 12); setPadding(dp(8), dp(3), dp(10), dp(3))
-        addView(glyph(if (pct >= 0) R.drawable.i_up else R.drawable.i_down, Color.WHITE), LinearLayout.LayoutParams(dp(16), dp(16)))
-        addView(tv("${Math.abs(pct)}٪".fa() + " نسبت به دیروز", 10f, Color.WHITE, true).apply { setPadding(dp(4), 0, 0, 0) })
-      }
-    } else null
     box.addView(LinearLayout(this).apply {
-      orientation = LinearLayout.VERTICAL; elevation = dp(2).toFloat()
-      background = pill(p.navy, 26).apply { orientation = GradientDrawable.Orientation.TL_BR; colors = intArrayOf(0xFF22242F.toInt(), 0xFF121318.toInt()) }
-      setPadding(dp(18), dp(16), dp(18), dp(16))
-      addView(LinearLayout(context).apply {
-        gravity = Gravity.CENTER_VERTICAL
-        addView(tv("فروش امروز", 12f, Color.WHITE), LinearLayout.LayoutParams(0, -2, 1f)); if (trend != null) addView(trend)
-      })
-      addView(tv(moneyText(sums[0], cur), 30f, p.accent, true).apply { setPadding(0, dp(4), 0, dp(14)) })
-      addView(LinearLayout(context).apply {
-        addView(mini(paid, "موفق", "ok"), LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
-        addView(mini(waiting, "در حال پرداخت", "info"), LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
-        addView(mini(unfinished, "ناتمام", "muted"), LinearLayout.LayoutParams(0, -2, 1f))
-      })
-    }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) })
-    box.addView(tiles(
-      tile(R.drawable.i_list, "همه", p.navy) { openOrders("all") },
-      tile(R.drawable.i_x, "ناتمام", 0xFFE5484D.toInt()) { openOrders("muted") },
-      tile(R.drawable.i_clock, "در پرداخت", 0xFF2F6FED.toInt()) { openOrders("info") },
-      tile(R.drawable.i_search, "جستجو", p.green) { openOrders("all", true) }), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16); marginStart = -dp(4); marginEnd = -dp(4) })
-    // latest orders
-    box.addView(LinearLayout(this).apply {
-      gravity = Gravity.CENTER_VERTICAL
-      addView(tv("آخرین سفارش‌ها", 15f, p.text, true), LinearLayout.LayoutParams(0, -2, 1f))
-      addView(tv("مشاهده همه", 12f, if (p.dark) p.accent else 0xFF8A6A00.toInt(), true).apply { setOnClickListener { openOrders("all") }; setPadding(dp(8), dp(4), 0, dp(4)) })
-    }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(22); bottomMargin = dp(8) })
-    if (orders.isEmpty()) box.addView(tv("هنوز سفارشی ثبت نشده", 13f, p.sub).apply { gravity = Gravity.CENTER; setPadding(0, dp(24), 0, dp(24)) })
-    else box.addView(group(orders.take(5)))
+      orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(dp(18), dp(26), dp(18), dp(22))
+      background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xFFF6D57A.toInt(), 0xFFE0A93A.toInt())).apply { cornerRadius = dp(28).toFloat() }
+      addView(tv("فروش امروز · ${count.toString().fa()} سفارش موفق", 12f, ink).apply { gravity = Gravity.CENTER })
+      addView(tv(moneyText(sums[0], cur), 36f, ink, true).apply { gravity = Gravity.CENTER; setPadding(0, dp(6), 0, dp(10)) })
+      addView(tv(compare, 11f, ink, true).apply { gravity = Gravity.CENTER; background = pill(0x55FFFFFF, 14); setPadding(dp(12), dp(5), dp(12), dp(5)) }, LinearLayout.LayoutParams(-2, -2))
+    }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+
+    // unfinished orders of the last 3 days that nobody has followed up yet
+    val todo = orders.filter { it.unfinished && it.phone.isNotEmpty() && daysAgo(it.created) <= 2 && !s.contacted(it.id) && !FollowRule.skip(it, orders) }
+    box.addView(tv(if (todo.isEmpty()) "کارهای امروز" else "کارهای امروز · ${todo.size.toString().fa()} مشتری منتظر پیگیری", 15f, p.text, true),
+      LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(22); bottomMargin = dp(10) })
+    if (todo.isEmpty()) box.addView(tv("✓ کاری نمانده؛ همه پیگیری شده‌اند", 13f, p.sub).apply { gravity = Gravity.CENTER; background = pill(p.card, 20, 1, p.line); setPadding(0, dp(28), 0, dp(28)) })
+    else box.addView(group(todo.take(15)))
   }
 
   // ---------- stats ----------
@@ -537,119 +513,17 @@ class MainActivity : Activity() {
     statsBox = box; fillStats(); return scroller(box)
   }
 
+  private var statsRange = 7
+
   private fun fillStats() {
     val box = statsBox ?: return
     box.removeAllViews()
-    val cur = orders.firstOrNull()?.cur.orEmpty()
     box.addView(LinearLayout(this).apply {
       gravity = Gravity.CENTER_VERTICAL; setPadding(dp(2), dp(4), dp(2), dp(12))
       addView(tv("آمار", 20f, p.text, true), LinearLayout.LayoutParams(0, -2, 1f))
       addView(iconBtn(R.drawable.i_refresh, p.text, p.card) { load(true) }, LinearLayout.LayoutParams(dp(42), dp(42)))
     })
-    if (orders.isEmpty()) { box.addView(tv("هنوز سفارشی ثبت نشده", 13f, p.sub).apply { gravity = Gravity.CENTER; setPadding(0, dp(40), 0, dp(40)) }); return }
-
-    // ---- 7-day sales chart + the headline numbers behind it ----
-    val sums = DoubleArray(7)
-    for (o in orders) { val d = daysAgo(o.created); if (d in 0..6 && o.kind == "ok") sums[d] += o.total }
-    val labels = (0..6).map { d -> weekLetter(System.currentTimeMillis() - d * 86_400_000L) }
-    val bestDay = sums.indices.maxByOrNull { sums[it] } ?: 0
-    val avgDaily = sums.sum() / 7.0
-    fun stat(value: String, label: String) = LinearLayout(this).apply {
-      orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-      addView(tv(value, 14f, p.text, true).apply { gravity = Gravity.CENTER; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
-      addView(tv(label, 10f, p.sub).apply { gravity = Gravity.CENTER; setPadding(0, dp(3), 0, 0) })
-    }
-    fun divider() = View(this).apply { setBackgroundColor(p.line) }
-    box.addView(LinearLayout(this).apply {
-      orientation = LinearLayout.VERTICAL; background = pill(p.card, 22, 1, p.line); setPadding(dp(16), dp(14), dp(16), dp(14))
-      addView(LinearLayout(context).apply {
-        gravity = Gravity.CENTER_VERTICAL
-        addView(tv("فروش ۷ روز اخیر", 13f, p.text, true), LinearLayout.LayoutParams(0, -2, 1f))
-        addView(tv("مجموع: " + moneyText(sums.sum(), cur), 11f, p.sub))
-      })
-      addView(LinearLayout(context).apply {
-        gravity = Gravity.CENTER_VERTICAL
-        addView(stat(moneyText(sums[0], cur), "امروز"), LinearLayout.LayoutParams(0, -2, 1f))
-        addView(divider(), LinearLayout.LayoutParams(dp(1), dp(28)).apply { marginStart = dp(4); marginEnd = dp(4) })
-        addView(stat(moneyText(sums[1], cur), "دیروز"), LinearLayout.LayoutParams(0, -2, 1f))
-        addView(divider(), LinearLayout.LayoutParams(dp(1), dp(28)).apply { marginStart = dp(4); marginEnd = dp(4) })
-        addView(stat(moneyText(avgDaily, cur), "میانگین روزانه"), LinearLayout.LayoutParams(0, -2, 1f))
-        addView(divider(), LinearLayout.LayoutParams(dp(1), dp(28)).apply { marginStart = dp(4); marginEnd = dp(4) })
-        addView(stat(dayLabel(System.currentTimeMillis() - bestDay * 86_400_000L), "پرفروش‌ترین روز"), LinearLayout.LayoutParams(0, -2, 1f))
-      }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
-      addView(WeekChart(context, sums, labels, p.accent, if (p.dark) 0xFF3A3A40.toInt() else 0xFFE8E9EC.toInt(), p.sub), LinearLayout.LayoutParams(-1, dp(130)).apply { topMargin = dp(14) })
-    }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
-
-    // everything below looks at all the orders currently loaded (most recent ${orders.size}),
-    // not a strict calendar window -- said plainly so the numbers are never misread as "this month"
-    val paidOrders = orders.filter { it.kind == "ok" }
-    val byKind = orders.groupingBy { it.kind }.eachCount()
-    val kindOrder = listOf("ok" to "موفق", "info" to "در حال پرداخت", "muted" to "ناتمام", "bad" to "ناموفق")
-
-    // ---- status breakdown: a stacked bar + legend ----
-    box.addView(LinearLayout(this).apply {
-      orientation = LinearLayout.VERTICAL; background = pill(p.card, 22, 1, p.line); setPadding(dp(16), dp(14), dp(16), dp(14))
-      addView(tv("وضعیت ${orders.size.toString().fa()} سفارش اخیر", 13f, p.text, true))
-      val bar = LinearLayout(context).apply { background = pill(p.field, 6); clipToOutline = true }
-      var any = false
-      for ((kind, _) in kindOrder) {
-        val n = byKind[kind] ?: 0; if (n == 0) continue; any = true
-        val (fg, _) = p.chip(kind)
-        bar.addView(View(context).apply { setBackgroundColor(fg) }, LinearLayout.LayoutParams(0, -1, n.toFloat()))
-      }
-      if (!any) bar.addView(View(context), LinearLayout.LayoutParams(-1, -1))
-      addView(bar, LinearLayout.LayoutParams(-1, dp(10)).apply { topMargin = dp(12) })
-      addView(LinearLayout(context).apply {
-        orientation = LinearLayout.VERTICAL
-        for ((kind, label) in kindOrder) {
-          val n = byKind[kind] ?: 0; if (n == 0) continue
-          val pct = Math.round(n * 100.0 / orders.size)
-          val (fg, _) = p.chip(kind)
-          addView(LinearLayout(context).apply {
-            gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(7), 0, dp(7))
-            addView(View(context).apply { background = pill(fg, 100) }, LinearLayout.LayoutParams(dp(9), dp(9)).apply { marginEnd = dp(10) })
-            addView(tv(label, 12f, p.text), LinearLayout.LayoutParams(0, -2, 1f))
-            addView(tv("${n.toString().fa()} سفارش", 11f, p.sub).apply { setPadding(dp(8), 0, dp(8), 0) })
-            addView(tv("$pct٪".fa(), 12f, p.text, true))
-          })
-        }
-      }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
-    }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
-
-    // ---- average order value & conversion rate ----
-    val avgOrder = if (paidOrders.isNotEmpty()) paidOrders.sumOf { it.total } / paidOrders.size else 0.0
-    val conversion = if (orders.isNotEmpty()) Math.round(paidOrders.size * 100.0 / orders.size) else 0
-    box.addView(LinearLayout(this).apply {
-      background = pill(p.card, 22, 1, p.line); setPadding(dp(16), dp(14), dp(16), dp(14))
-      addView(stat(moneyText(avgOrder, cur), "میانگین ارزش سفارش موفق"), LinearLayout.LayoutParams(0, -2, 1f))
-      addView(divider(), LinearLayout.LayoutParams(dp(1), dp(28)).apply { marginStart = dp(4); marginEnd = dp(4) })
-      addView(stat("$conversion٪".fa(), "نرخ تکمیل پرداخت"), LinearLayout.LayoutParams(0, -2, 1f))
-    }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
-
-    // ---- best-selling items across paid orders ----
-    val counts = LinkedHashMap<String, Int>()
-    for (o in paidOrders) for (raw in o.items) {
-      val parts = raw.split(" × ")
-      val name = parts[0].trim(); val qty = parts.getOrNull(1)?.trim()?.toIntOrNull() ?: 1
-      if (name.isEmpty()) continue
-      counts[name] = (counts[name] ?: 0) + qty
-    }
-    val top = counts.entries.sortedByDescending { it.value }.take(5)
-    if (top.isNotEmpty()) {
-      box.addView(tv("پرفروش‌ترین محصولات", 13f, p.text, true).apply { setPadding(dp(2), 0, dp(2), dp(8)) })
-      box.addView(LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL; background = pill(p.card, 22, 1, p.line); setPadding(dp(16), dp(4), dp(16), dp(4))
-        top.forEachIndexed { i, (name, n) ->
-          if (i > 0) addView(View(context).apply { setBackgroundColor(p.line) }, LinearLayout.LayoutParams(-1, dp(1)))
-          addView(LinearLayout(context).apply {
-            gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(11), 0, dp(11))
-            addView(tv("${(i + 1).toString().fa()}.", 12f, p.sub, true), LinearLayout.LayoutParams(dp(20), -2))
-            addView(tv(name, 13f, p.text).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
-            addView(tv("${n.toString().fa()} عدد", 12f, p.sub, true))
-          })
-        }
-      })
-    }
+    Stats.build(box, p, orders, statsRange, History.state) { statsRange = it; fillStats() }
   }
 
   // ---------- orders ----------
@@ -705,7 +579,8 @@ class MainActivity : Activity() {
   private fun renderOrders() {
     val box = listBox ?: return
     box.removeAllViews()
-    val shown = visibleOrders()
+    val matched = visibleOrders()
+    val shown = matched.take(shownLimit)
     if (shown.isEmpty()) {
       box.addView(LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(0, dp(70), 0, 0)
@@ -720,6 +595,8 @@ class MainActivity : Activity() {
       box.addView(group(bucket)); bucket = mutableListOf() }
     for (o in shown) { val d = dayLabel(o.created); if (d != label) { flush(); label = d }; bucket.add(o) }
     flush()
+    if (matched.size > shown.size) box.addView(btn("نمایش بیشتر (${(matched.size - shown.size).toString().fa()})", p.card, p.text) { shownLimit += 60; renderOrders() },
+      LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(12) })
   }
 
   // ---------- settings ----------
@@ -782,7 +659,9 @@ class MainActivity : Activity() {
       switchRow(R.drawable.i_list, "فهرست فشرده", if (s.compact) "فاصله کمتر بین سفارش‌ها" else "حالت عادی", s.compact) { on -> s.compact = on; selectTab(3) })))
     box.addView(section("عیب‌یابی"))
     box.addView(card(listOf(
-      setRow(R.drawable.i_info, "گزارش اتصال به سایت", "برای عیب‌یابی") { showReport() })))
+      setRow(R.drawable.i_info, "گزارش اتصال به سایت", "برای عیب‌یابی") { showReport() },
+      setRow(R.drawable.i_bell, "آزمایش اعلان", "یک اعلان نمونه می‌فرستد") { Notifier.show(this, 999999, "VP Order", "اعلان‌ها درست کار می‌کنند") },
+      setRow(R.drawable.i_lock, "شروع خودکار (شیائومی و مشابه)", "بدون این اجازه، گوشی برنامه را می‌بندد") { openAutoStart() })))
     box.addView(card(listOf(setRow(R.drawable.i_logout, "خروج از حساب", "", true) {
       AlertDialog.Builder(this).setTitle("خروج از حساب").setMessage("برای دیدن سفارش‌ها باید دوباره وارد شوید.")
         .setPositiveButton("خروج") { _, _ -> Site.logout(this); shell = false; orders = emptyList(); showLogin() }.setNegativeButton("انصراف", null).show().also { fontify(it) }
@@ -861,7 +740,7 @@ class MainActivity : Activity() {
   }
 
   // ---------- order sheet ----------
-  private fun sheet(content: View): Dialog {
+  internal fun sheet(content: View): Dialog {
     val d = Dialog(this, android.R.style.Theme_Material_Dialog_NoActionBar)
     val box = FrameLayout(this).apply {
       layoutDirection = View.LAYOUT_DIRECTION_RTL
@@ -884,7 +763,7 @@ class MainActivity : Activity() {
     addView(tv(v, 13f, p.text).apply { setTextIsSelectable(true) }, LinearLayout.LayoutParams(0, -2, 1f))
   }
 
-  private fun showOrder(first: Order) {
+  internal fun showOrder(first: Order) {
     val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(20), dp(20), dp(24)) }
     val d = sheet(col)
     fun build(o: Order) {
@@ -894,7 +773,7 @@ class MainActivity : Activity() {
         addView(tv("سفارش #" + o.number.fa(), 17f, p.text, true), LinearLayout.LayoutParams(0, -2, 1f)); addView(statusChip(o))
       })
       col.addView(View(this).apply { setBackgroundColor(p.line) }, LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(12); bottomMargin = dp(6) })
-      col.addView(line("مشتری", o.name.ifEmpty { "—" }))
+      col.addView(btn("پرونده " + o.name.ifEmpty { "مشتری" }, p.field, p.text, R.drawable.i_user) { d.dismiss(); showCustomer(o) }, LinearLayout.LayoutParams(-1, dp(46)))
       col.addView(line("ایمیل", o.email.ifEmpty { "—" }))
       val same = orders.count { it.email.isNotEmpty() && it.email == o.email }
       if (same > 1) col.addView(line("سابقه", "${same.toString().fa()} سفارش از این مشتری"))
@@ -977,12 +856,12 @@ class MainActivity : Activity() {
     }
     AlertDialog.Builder(this).setTitle("پیام برای " + o.name.ifEmpty { o.phone.fa() }).setView(body)
       .setPositiveButton("ارسال پیامک") { _, _ -> sendSms(o, edit.text.toString()) }
-      .setNeutralButton("واتساپ") { _, _ -> Actions.whatsapp(this, o.phone, edit.text.toString()); s.markContacted(o.id); refreshViews() }
+      .setNeutralButton("واتساپ") { _, _ -> Actions.whatsapp(this, o.phone, edit.text.toString()); s.markContacted(o.id); Follow.log(this, o, "واتساپ"); refreshViews() }
       .setNegativeButton("انصراف", null).show().also { fontify(it); paint() }
   }
 
   private fun whatsapp(o: Order) {
-    Actions.whatsapp(this, o.phone, Templates.forOrder(this, o)); s.markContacted(o.id); refreshViews()
+    Actions.whatsapp(this, o.phone, Templates.forOrder(this, o)); s.markContacted(o.id); Follow.log(this, o, "واتساپ"); refreshViews()
   }
 
   private fun mailTo(o: Order) {
@@ -995,7 +874,7 @@ class MainActivity : Activity() {
   private fun sendSms(o: Order, text: String) {
     val need = needSms()
     if (need.isNotEmpty()) { pendingSms = Triple(o.phone, text, o.id); requestPermissions(need.toTypedArray(), 2); return }
-    try { Actions.sendSms(this, o.phone, text, s.sim); s.markContacted(o.id); toast("پیام ارسال شد"); refreshViews() }
+    try { Actions.sendSms(this, o.phone, text, s.sim); s.markContacted(o.id); Follow.log(this, o, Templates.load(this).firstOrNull { Templates.fill(it.text, o) == text }?.title ?: "متن دلخواه"); toast("پیام ارسال شد"); refreshViews() }
     catch (e: Exception) { toast("ارسال مستقیم ممکن نشد؛ برنامه پیام باز می‌شود"); Actions.smsApp(this, o.phone, text) }
   }
 
@@ -1071,6 +950,16 @@ class MainActivity : Activity() {
       .setPositiveButton("ذخیره") { _, _ -> save(text.text.toString().ifBlank { default }); toast("ذخیره شد"); selectTab(3) }
       .setNeutralButton("پیش‌فرض") { _, _ -> save(default); toast("به حالت پیش‌فرض برگشت"); selectTab(3) }
       .setNegativeButton("انصراف", null).show().also { fontify(it) }
+  }
+
+  private fun openAutoStart() {
+    val screens = listOf(
+      "com.miui.securitycenter" to "com.miui.permcenter.autostart.AutoStartManagementActivity",
+      "com.huawei.systemmanager" to "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity",
+      "com.coloros.safecenter" to "com.coloros.safecenter.permission.startup.StartupAppListActivity",
+      "com.vivo.permissionmanager" to "com.vivo.permissionmanager.activity.BgStartUpManagerActivity")
+    for ((pkg, cls) in screens) try { startActivity(android.content.Intent().setClassName(pkg, cls)); return } catch (e: Exception) { }
+    startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName")))
   }
 
   private fun askBattery() {

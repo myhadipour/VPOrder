@@ -77,7 +77,7 @@ fun String.fa() = map { if (it in '0'..'9') '۰' + (it - '0') else if (it == ','
 
 fun money(o: Order): String = o.amount.fa()
 
-private fun jalali(gy: Int, gm: Int, gd: Int): Triple<Int, Int, Int> {
+fun jalali(gy: Int, gm: Int, gd: Int): Triple<Int, Int, Int> {
   val g = intArrayOf(0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334)
   val gy2 = if (gm > 2) gy + 1 else gy
   var days = 355666 + 365 * gy + (gy2 + 3) / 4 - (gy2 + 99) / 100 + (gy2 + 399) / 400 + gd + g[gm - 1]
@@ -99,7 +99,7 @@ fun fmtDate(ms: Long): String {
   return String.format(Locale.US, "%d/%02d/%02d  %s", j.first, j.second, j.third, time).fa()
 }
 
-private val months = arrayOf("فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند")
+val months = arrayOf("فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند")
 
 fun midnight(ms: Long): Long = Calendar.getInstance().apply {
   timeInMillis = ms; set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
