@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- the new artwork is full-colour/textured on its own, so the launcher tile is now plain white
+     behind it (as requested), instead of the old gold fill -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#FFFFFFFF"/>
+</shape>
