@@ -63,7 +63,8 @@ object Checker {
   @Synchronized
   fun run(ctx: Context, notify: Boolean = true, quick: Boolean = false): List<Order>? {
     val s = Store(ctx); if (s.token == null) return null
-    val list = Site.orders(ctx, quick)
+    val list = try { Site.orders(ctx, quick) } catch (e: Exception) { Health.fail(ctx, e.message ?: "اتصال برقرار نشد"); throw e }
+    Health.ok(ctx)
     val known = s.known()
     if (notify && s.baselined) for (o in list.reversed()) {
       val old = known[o.id]
@@ -98,7 +99,7 @@ object AutoFollow {
       try {
         val text = Templates.fill(s.followMsg, o)
         Actions.sendSms(ctx, o.phone, text, s.sim)
-        s.markContacted(o.id); s.markAuto(FollowRule.phoneKey(o.phone))
+        s.markContacted(o.id); Follow.log(ctx, o, "پیام خودکار"); s.markAuto(FollowRule.phoneKey(o.phone))
         s.addAutoLog(dayLabel(now) + " " + timeOf(now) + " · " + o.name.ifEmpty { "مشتری" } + " · " + o.phone.fa() + " · سفارش " + o.number.fa())
         Notifier.info(ctx, o.id + 700000, "پیام پیگیری ارسال شد", "${o.name.ifEmpty { "مشتری" }} · سفارش #${o.number.fa()}")
       } catch (e: Exception) { }
@@ -166,6 +167,7 @@ class AlarmReceiver : BroadcastReceiver() {
   override fun onReceive(c: Context, i: Intent) {
     if (i.action != Alarms.FOLLOW) Alarms.schedule(c)   // the regular chain continues first, so it never breaks
     if (Store(c).token == null) return
+    WatchService.start(c)
     val pending = goAsync()
     Thread {
       try { Checker.run(c, quick = true) }
@@ -178,7 +180,7 @@ class AlarmReceiver : BroadcastReceiver() {
 
 // restarts the chain after a reboot or an update
 class BootReceiver : BroadcastReceiver() {
-  override fun onReceive(c: Context, i: Intent) { if (Store(c).token != null) { PollWorker.schedule(c); Alarms.schedule(c) } }
+  override fun onReceive(c: Context, i: Intent) { if (Store(c).token != null) { PollWorker.schedule(c); Alarms.schedule(c); WatchService.start(c) } }
 }
 
 // slow backup (every 15 minutes) that also brings the alarm chain back if the phone dropped it

@@ -55,14 +55,18 @@ object Stats {
     if (state.isNotEmpty()) note(state)
 
     val list = if (range == 0) orders else orders.filter { daysAgo(it.created) in 0 until range }
-    val paid = list.filter { it.done }
+    val paid = list.filter { it.done && it.total > 0 }
     val total = paid.sumOf { it.total }
     val lost = list.filter { !it.done }
     fun who(o: Order) = FollowRule.phoneKey(o.phone).ifEmpty { o.email.lowercase().ifEmpty { o.id.toString() } }
     val buyers = paid.groupBy { who(it) }
     var change = "—"
     if (range > 0) {
-      val prev = orders.filter { it.done && daysAgo(it.created) in range until range * 2 }.sumOf { it.total }
+      // same length of time, cut at the same hour of the day, and only when the data reaches that far back
+      val span = range * 86_400_000L
+      val start = midnight(System.currentTimeMillis()) - (range - 1) * 86_400_000L
+      val covered = orders.any { it.created < start - span }
+      val prev = if (!covered) 0.0 else orders.filter { it.done && it.created >= start - span && it.created <= System.currentTimeMillis() - span }.sumOf { it.total }
       if (prev > 0) change = (if (total >= prev) "▲ " else "▼ ") + int(Math.round(Math.abs(total - prev) * 100 / prev).toInt()) + "٪"
     }
     tiles(listOf(
@@ -70,8 +74,18 @@ object Stats {
       "سفارش موفق" to int(paid.size), "همه سفارش‌ها" to int(list.size),
       "میانگین هر خرید" to num(if (paid.isEmpty()) 0.0 else total / paid.size), "نرخ تکمیل پرداخت" to int(if (list.isEmpty()) 0 else paid.size * 100 / list.size) + "٪",
       "خریداران" to int(buyers.size), "خریداران تکراری" to int(buyers.count { it.value.size > 1 }),
-      "سفارش ناموفق و ناتمام" to int(lost.size), "مبلغ پرداخت‌نشده" to num(lost.sumOf { it.total })
+      "ناتمام" to int(lost.count { it.unfinished }), "مبلغ ناتمام" to num(lost.filter { it.unfinished }.sumOf { it.total }),
+      "ناموفق یا مسترد" to int(lost.count { !it.unfinished }), "سفارش رایگان" to int(list.count { it.done && it.total <= 0 })
     ))
+    title("نتیجه پیگیری")
+    val res = Follow.results(c, orders, if (range == 0) 0L else midnight(System.currentTimeMillis()) - (range - 1) * 86_400_000L)
+    val k0 = card()
+    if (res.isEmpty()) k0.addView(c.tv("از این به بعد هر پیگیری ثبت می‌شود و نتیجه‌اش اینجا می‌آید", 12f, p.sub))
+    else {
+      row(k0, "فروش برگشته", num(res.sumOf { it.money }))
+      res.forEach { row(k0, "${it.label}: ${int(it.bought)} خرید از ${int(it.sent)} پیام", int(it.bought * 100 / maxOf(1, it.sent)) + "٪", it.bought.toDouble() / maxOf(1, it.sent)) }
+      k0.addView(c.tv("خرید تا ۷ روز بعد از پیام حساب می‌شود؛ شاید بعضی بدون پیام هم می‌خریدند", 10f, p.sub).apply { setPadding(0, c.dp(8), 0, 0) })
+    }
     if (list.isEmpty()) return
 
     // chart: the last 7 days
@@ -80,6 +94,13 @@ object Stats {
     for (o in orders) { val d = daysAgo(o.created); if (d in 0..6 && o.done) sums[d] += o.total }
     title("نمودار ۷ روز اخیر")
     card().addView(WeekChart(c, sums, (0..6).map { weekLetter(now - it * 86_400_000L) }, p.accent, p.line, p.sub), LinearLayout.LayoutParams(-1, c.dp(130)))
+
+    title("جزئیات روزانه")
+    card().let { k -> (0..6).forEach { d ->
+      val day = paid.filter { daysAgo(it.created) == d }
+      if (range == 0 || d < range) row(k, dayLabel(System.currentTimeMillis() - d * 86_400_000L) + " · " + int(day.size) + " فروش", num(day.sumOf { it.total }))
+    } }
+    orders.minOfOrNull { it.created }?.let { note("قدیمی‌ترین سفارش دریافت‌شده: " + dayLabel(it)) }
 
     fun cal(ms: Long) = Calendar.getInstance().apply { timeInMillis = ms }
     fun bars(head: String, data: List<Pair<String, Double>>) {
