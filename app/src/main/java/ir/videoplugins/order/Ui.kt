@@ -24,13 +24,13 @@ fun luma(c: Int) = (0.299 * Color.red(c) + 0.587 * Color.green(c) + 0.114 * Colo
 
 class Palette(val dark: Boolean, accentOverride: Int? = null) {
   private fun k(s: String) = Color.parseColor(s)
-  val bg = k(if (dark) "#121318" else "#F5F5F3")
-  val card = k(if (dark) "#1C1E26" else "#FFFFFF")
+  val bg = k(if (dark) "#1B1D27" else "#EEF0F4")
+  val card = k(if (dark) "#262937" else "#FFFFFF")
   val text = k(if (dark) "#F5F5F4" else "#17181C")
   val sub = k(if (dark) "#8E8FA0" else "#8A8A92")
-  val line = k(if (dark) "#2B2D38" else "#EAEAE6")
-  val field = k(if (dark) "#262835" else "#F3F3F1")
-  val accent = accentOverride ?: k("#E8B84B")
+  val line = k(if (dark) "#373B4D" else "#E3E6EC")
+  val field = k(if (dark) "#313547" else "#F3F5F8")
+  val accent = accentOverride ?: k("#FFCC00")
   // pick readable text for whatever accent the person chose, instead of assuming it's always a light gold
   val onAccent = if (luma(accent) > 0.55) k("#1A1508") else Color.WHITE
   val navy = k(if (dark) "#1C1E26" else "#17181C")

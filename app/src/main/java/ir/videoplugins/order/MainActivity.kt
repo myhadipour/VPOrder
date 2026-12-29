@@ -398,8 +398,8 @@ class MainActivity : Activity() {
   }
 
   private fun orderCard(o: Order): View = LinearLayout(this).apply {
-    val vPad = if (s.compact) dp(10) to dp(8) else dp(14) to dp(12)
-    orientation = LinearLayout.VERTICAL; background = ripple(pill(p.card, 22, 1, p.line), p.text, 25); setPadding(dp(16), vPad.first, dp(16), vPad.second)
+    val vPad = if (s.compact) dp(10) to dp(8) else dp(10) to dp(9)
+    orientation = LinearLayout.VERTICAL; background = ripple(pill(p.card, 22, 1, p.line), p.text, 25); setPadding(dp(12), vPad.first, dp(12), vPad.second)
     fun line(a: TextView, b: View) = LinearLayout(context).apply {
       gravity = Gravity.CENTER_VERTICAL
       a.maxLines = 1; a.ellipsize = android.text.TextUtils.TruncateAt.END; a.textAlignment = View.TEXT_ALIGNMENT_VIEW_START
@@ -471,16 +471,13 @@ class MainActivity : Activity() {
   private fun fillHome() {
     val box = homeBox ?: return
     box.removeAllViews()
+    val navy = 0xFF2B2E3D.toInt()
     val header = LinearLayout(this).apply {
-      gravity = Gravity.CENTER_VERTICAL
-      background = pill(p.bg, 0); setPadding(dp(2), dp(4), dp(2), dp(8))
-      addView(avatar(), LinearLayout.LayoutParams(dp(46), dp(46)))
-      addView(LinearLayout(context).apply {
-        orientation = LinearLayout.VERTICAL; setPadding(dp(12), 0, dp(8), 0)
-        addView(tv("Video Plugins", 17f, p.text, true))
-      }, LinearLayout.LayoutParams(0, -2, 1f))
-      addView(iconBtn(R.drawable.i_bell, p.text, p.card) { toast("بررسی خودکار سفارش‌ها هر ${s.every.toString().fa()} دقیقه") }, LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginEnd = dp(8) })
-      addView(iconBtn(R.drawable.i_refresh, p.text, p.card) { load(true) }, LinearLayout.LayoutParams(dp(42), dp(42)))
+      gravity = Gravity.CENTER_VERTICAL; background = pill(navy, 20); setPadding(dp(12), dp(8), dp(8), dp(8))
+      addView(ImageView(context).apply { setImageResource(R.drawable.vp_mark) }, LinearLayout.LayoutParams(dp(34), dp(34)))
+      addView(tv("VIDEO PLUGINS", 14f, Color.WHITE, true).apply { setPadding(dp(10), 0, dp(10), 0) }, LinearLayout.LayoutParams(0, -2, 1f))
+      addView(iconBtn(R.drawable.i_search, Color.WHITE, 0x1AFFFFFF) { openOrders("all", true) }, LinearLayout.LayoutParams(dp(38), dp(38)).apply { marginEnd = dp(6) })
+      addView(iconBtn(R.drawable.i_refresh, 0xFFFFCC00.toInt(), 0x1AFFFFFF) { load(true) }, LinearLayout.LayoutParams(dp(38), dp(38)))
     }
     box.addView(header)
     dashboard(box)

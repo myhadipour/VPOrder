@@ -82,6 +82,6 @@ fun MainActivity.showCustomer(o: Order) {
 }
 
 // round badge with the first letter of the name
-fun Context.initial(name: String, size: Int) = tv(name.trim().take(1).ifEmpty { "؟" }, size * 0.36f, 0xFF8A6A00.toInt(), true).apply {
-  gravity = Gravity.CENTER; includeFontPadding = false; background = pill(0x33E8B84B, size / 2)
+fun Context.initial(name: String, size: Int) = tv(name.trim().take(1).ifEmpty { "؟" }, size * 0.36f, listOf(0xFF2F6FED, 0xFF047C4E, 0xFF8B5CF6, 0xFFF2602F, 0xFF0E8F8A, 0xFFD6336C)[Math.floorMod(name.hashCode(), 6)].toInt(), true).apply {
+  gravity = Gravity.CENTER; includeFontPadding = false; background = pill(currentTextColor and 0xFFFFFF or 0x22000000, size / 3)
 }

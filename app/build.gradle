@@ -2,7 +2,7 @@ plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }
 android {
   namespace 'ir.videoplugins.order'
   compileSdk 35
-  defaultConfig { applicationId 'ir.videoplugins.order'; minSdk 24; targetSdk 35; versionCode 21; versionName '1.6' }
+  defaultConfig { applicationId 'ir.videoplugins.order'; minSdk 24; targetSdk 35; versionCode 22; versionName '1.7' }
   signingConfigs {
     release {
       storeFile rootProject.file('vporder.jks'); storePassword System.getenv('KEYSTORE_PASSWORD')
