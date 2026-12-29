@@ -602,10 +602,13 @@ class MainActivity : Activity() {
     box.addView(section("اعلان‌ها"))
     box.addView(card(listOf(
       setRow(R.drawable.i_bell, "بررسی خودکار سفارش‌ها", "هر ${s.every.toString().fa()} دقیقه؛ اعلان سفارش جدید و تغییر وضعیت") {
-        val opts = intArrayOf(2, 5, 10, 15)
-        AlertDialog.Builder(this).setTitle("هر چند دقیقه بررسی شود؟").setItems(opts.map { "هر ${it.toString().fa()} دقیقه" + if (it == 5) " (پیشنهادی)" else "" }.toTypedArray()) { _, i ->
+        val opts = intArrayOf(1, 2, 5, 10, 15)
+        AlertDialog.Builder(this).setTitle("هر چند دقیقه بررسی شود؟").setItems(opts.map { "هر ${it.toString().fa()} دقیقه" + if (it == 1) " (سریع‌ترین)" else "" }.toTypedArray()) { _, i ->
           s.every = opts[i]; Alarms.schedule(this); toast("ذخیره شد"); selectTab(3)
         }.show().also { fontify(it) }
+      },
+      setRow(R.drawable.i_refresh, "اتصال دائمی: " + if (s.live) "روشن" else "خاموش", "سریع‌تر، ولی یک اعلان ثابت دارد") {
+        s.live = !s.live; WatchService.start(this); selectTab(3)
       },
       setRow(R.drawable.i_lock, "اجازه اجرا در پس‌زمینه", "برای رسیدن به‌موقع اعلان‌ها با صفحه خاموش") { askBattery() })))
     box.addView(section("پیام خودکار برای سفارش ناتمام"))

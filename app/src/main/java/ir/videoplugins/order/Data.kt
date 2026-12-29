@@ -146,7 +146,8 @@ class Store(ctx: Context) {
   var theme: Int get() = p.getInt("theme", 0); set(v) = p.edit().putInt("theme", v).apply()   // 0 = follow the phone, 1 = light, 2 = dark
   var accentColor: Int get() = p.getInt("accentColor", 0xFFE8B84B.toInt()); set(v) = p.edit().putInt("accentColor", v).apply()
   var compact: Boolean get() = p.getBoolean("compact", false); set(v) = p.edit().putBoolean("compact", v).apply()   // tighter row spacing in lists
-  var every: Int get() = p.getInt("every", 5); set(v) = p.edit().putInt("every", v).apply()   // minutes between automatic checks
+  var live: Boolean get() = p.getBoolean("live", false); set(v) = p.edit().putBoolean("live", v).apply()
+  var every: Int get() = p.getInt("every", 1); set(v) = p.edit().putInt("every", v).apply()   // minutes between automatic checks
   var sim: Int get() = p.getInt("sim", 0); set(v) = p.edit().putInt("sim", v).apply()         // 0 = first SIM, 1 = second
   var templates: String get() = p.getString("templates", "")!!; set(v) = p.edit().putString("templates", v).apply()
   // automatic follow-up message for orders left unfinished

@@ -1,7 +1,5 @@
 package ir.videoplugins.order
-import android.content.Intent
 import android.graphics.drawable.GradientDrawable
-import android.provider.Settings
 import android.view.Gravity
 import android.widget.LinearLayout
 
@@ -12,20 +10,6 @@ fun MainActivity.dashboard(box: LinearLayout) {
   fun sum(from: Int, to: Int) = paid.filter { daysAgo(it.created) in from..to }.sumOf { it.total }
   val today = orders.filter { daysAgo(it.created) == 0 }
   val now = System.currentTimeMillis()
-
-  val blocked = !getSystemService(android.app.NotificationManager::class.java).areNotificationsEnabled()
-  val last = Health.last(this); val err = Health.error(this)
-  val bad = blocked || err.isNotEmpty() || now - last > (s.every + 10) * 60_000L
-  val state = when {
-    blocked -> "اعلان برنامه خاموش است؛ برای روشن کردن بزن"
-    err.isNotEmpty() -> "خطا در بررسی: $err"
-    last == 0L -> "هنوز بررسی انجام نشده"
-    else -> "آخرین بررسی موفق: ${((now - last) / 60_000L).toString().fa()} دقیقه پیش"
-  }
-  box.addView(tv("● $state", 11f, if (bad) 0xFFE5484D.toInt() else p.green, true).apply {
-    setPadding(dp(14), dp(9), dp(14), dp(9)); background = pill(p.card, 14, 1, p.line)
-    setOnClickListener { if (blocked) startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName"))) else load(true) }
-  }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
 
   val white = 0xFFFFFFFF.toInt(); val soft = 0xB3FFFFFF.toInt()
   box.addView(LinearLayout(this).apply {

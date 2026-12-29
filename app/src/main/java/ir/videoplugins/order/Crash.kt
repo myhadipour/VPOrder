@@ -20,7 +20,7 @@ class VpApp : Application() {
     super.onCreate()
     val next = Thread.getDefaultUncaughtExceptionHandler()
     Thread.setDefaultUncaughtExceptionHandler { t, e ->
-      try { Crash.file(this).writeText("v1.5 · Android ${Build.VERSION.SDK_INT} · ${Build.MODEL}\n" + e.stackTraceToString().take(8000)) } catch (x: Exception) { }
+      try { Crash.file(this).writeText("v1.6 · Android ${Build.VERSION.SDK_INT} · ${Build.MODEL}\n" + e.stackTraceToString().take(8000)) } catch (x: Exception) { }
       next?.uncaughtException(t, e)
     }
   }

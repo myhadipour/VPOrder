@@ -15,10 +15,10 @@ class WatchService : Service() {
 
   override fun onStartCommand(i: Intent?, flags: Int, id: Int): Int {
     val s = Store(this)
-    if (s.token == null) { stopSelf(); return START_NOT_STICKY }
+    if (s.token == null || !s.live) { stopSelf(); return START_NOT_STICKY }
     if (Build.VERSION.SDK_INT >= 26) getSystemService(NotificationManager::class.java)
       .createNotificationChannel(NotificationChannel("live", "بررسی دائمی سفارش‌ها", NotificationManager.IMPORTANCE_LOW))
-    val n = NotificationCompat.Builder(this, "live").setSmallIcon(R.drawable.ic_stat_vector).setContentTitle("VP Order روشن است")
+    val n = NotificationCompat.Builder(this, "live").setSmallIcon(R.drawable.ic_stat_vp).setContentTitle("VP Order روشن است")
       .setContentText("سفارش‌های سایت بررسی می‌شوند").setOngoing(true)
       .setContentIntent(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)).build()
     if (Build.VERSION.SDK_INT >= 34) startForeground(5, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(5, n)
@@ -40,6 +40,7 @@ class WatchService : Service() {
   companion object {
     fun start(c: Context) {
       if (Crash.file(c).exists()) return
+      if (!Store(c).live) { c.stopService(Intent(c, WatchService::class.java)); return }
       try {
         val i = Intent(c, WatchService::class.java)
         if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i) else c.startService(i)

@@ -27,14 +27,14 @@ object Notifier {
   }
 
   private fun logo(ctx: Context): Bitmap? {
-    if (logo == null) logo = try { Bitmap.createScaledBitmap(BitmapFactory.decodeResource(ctx.resources, R.drawable.logo), 192, 192, true) } catch (e: Exception) { null }
+    if (logo == null) logo = try { Bitmap.createScaledBitmap(BitmapFactory.decodeResource(ctx.resources, R.drawable.vp_mark), 192, 192, true) } catch (e: Exception) { null }
     return logo
   }
 
   // quiet note that an automatic message was sent
   fun info(ctx: Context, id: Int, title: String, text: String) {
     channels(ctx)
-    val n = NotificationCompat.Builder(ctx, FOLLOW).setSmallIcon(R.drawable.ic_stat_vector).setLargeIcon(logo(ctx)).setColor(Store(ctx).accentColor).setContentTitle(title).setContentText(text)
+    val n = NotificationCompat.Builder(ctx, FOLLOW).setSmallIcon(R.drawable.ic_stat_vp).setLargeIcon(logo(ctx)).setColor(Store(ctx).accentColor).setContentTitle(title).setContentText(text)
       .setAutoCancel(true).setPriority(NotificationCompat.PRIORITY_LOW).build()
     try { ctx.getSystemService(NotificationManager::class.java).notify(id, n) } catch (e: SecurityException) { }
   }
@@ -43,7 +43,7 @@ object Notifier {
   fun show(ctx: Context, id: Int, title: String, text: String, o: Order? = null) {
     channels(ctx)
     val open = PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-    val b = NotificationCompat.Builder(ctx, ORDERS).setSmallIcon(R.drawable.ic_stat_vector).setLargeIcon(logo(ctx)).setColor(Store(ctx).accentColor)
+    val b = NotificationCompat.Builder(ctx, ORDERS).setSmallIcon(R.drawable.ic_stat_vp).setLargeIcon(logo(ctx)).setColor(Store(ctx).accentColor)
       .setContentTitle(title).setContentText(text.lines().first()).setStyle(NotificationCompat.BigTextStyle().bigText(text).setSummaryText("VP Order"))
       .setCategory(NotificationCompat.CATEGORY_MESSAGE).setAutoCancel(true).setContentIntent(open).setWhen(System.currentTimeMillis()).setShowWhen(true)
       .setPriority(NotificationCompat.PRIORITY_HIGH).setDefaults(NotificationCompat.DEFAULT_ALL)
