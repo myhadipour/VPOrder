@@ -98,7 +98,7 @@ object AutoFollow {
       try {
         val text = Templates.fill(s.followMsg, o)
         Actions.sendSms(ctx, o.phone, text, s.sim)
-        s.markContacted(o.id); Follow.log(ctx, o, "پیام خودکار"); s.markAuto(FollowRule.phoneKey(o.phone))
+        s.markContacted(o.id); s.markAuto(FollowRule.phoneKey(o.phone))
         s.addAutoLog(dayLabel(now) + " " + timeOf(now) + " · " + o.name.ifEmpty { "مشتری" } + " · " + o.phone.fa() + " · سفارش " + o.number.fa())
         Notifier.info(ctx, o.id + 700000, "پیام پیگیری ارسال شد", "${o.name.ifEmpty { "مشتری" }} · سفارش #${o.number.fa()}")
       } catch (e: Exception) { }

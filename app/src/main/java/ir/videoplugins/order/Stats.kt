@@ -72,15 +72,6 @@ object Stats {
       "خریداران" to int(buyers.size), "خریداران تکراری" to int(buyers.count { it.value.size > 1 }),
       "سفارش ناموفق و ناتمام" to int(lost.size), "مبلغ پرداخت‌نشده" to num(lost.sumOf { it.total })
     ))
-    title("نتیجه پیگیری")
-    val res = Follow.results(c, orders, if (range == 0) 0L else midnight(System.currentTimeMillis()) - (range - 1) * 86_400_000L)
-    val k0 = card()
-    if (res.isEmpty()) k0.addView(c.tv("از این به بعد هر پیگیری ثبت می‌شود و نتیجه‌اش اینجا می‌آید", 12f, p.sub))
-    else {
-      row(k0, "فروش برگشته", num(res.sumOf { it.money }))
-      res.forEach { row(k0, "${it.label}: ${int(it.bought)} خرید از ${int(it.sent)} پیام", int(it.bought * 100 / maxOf(1, it.sent)) + "٪", it.bought.toDouble() / maxOf(1, it.sent)) }
-      k0.addView(c.tv("خرید تا ۷ روز بعد از پیام حساب می‌شود؛ شاید بعضی بدون پیام هم می‌خریدند", 10f, p.sub).apply { setPadding(0, c.dp(8), 0, 0) })
-    }
     if (list.isEmpty()) return
 
     // chart: the last 7 days
