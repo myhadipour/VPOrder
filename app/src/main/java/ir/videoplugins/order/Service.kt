@@ -39,6 +39,7 @@ class WatchService : Service() {
 
   companion object {
     fun start(c: Context) {
+      if (Crash.file(c).exists()) return
       try {
         val i = Intent(c, WatchService::class.java)
         if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i) else c.startService(i)
