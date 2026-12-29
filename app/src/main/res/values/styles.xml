@@ -1,8 +1,0 @@
-<resources>
-  <color name="ink">#121318</color>
-  <color name="navy">#1C1E26</color>
-  <color name="yellow">#E8B84B</color>
-  <style name="App" parent="@android:style/Theme.Material.Light.NoActionBar">
-    <item name="android:windowBackground">@color/ink</item>
-  </style>
-</resources>
