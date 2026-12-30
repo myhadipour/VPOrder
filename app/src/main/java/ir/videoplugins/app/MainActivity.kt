@@ -50,7 +50,8 @@ class MainActivity : Activity() {
     val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(page); layoutDirection = View.LAYOUT_DIRECTION_RTL; fitsSystemWindows = true }
     window.statusBarColor = navy
     window.decorView.systemUiVisibility = if (dark) 0 else View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-    val top = FrameLayout(this).apply { setBackgroundColor(navy); setPadding(0, dp(10), 0, dp(10)) }
+    val top = FrameLayout(this).apply { setPadding(0, dp(12), 0, dp(14))
+      background = GradientDrawable().apply { setColor(navy); val c = dp(26).toFloat(); cornerRadii = floatArrayOf(0f, 0f, 0f, 0f, c, c, c, c) } }
     top.addView(TextView(this).apply {
       text = "VIDEO  PLUGINS"; textSize = 17f; letterSpacing = 0.12f; setTextColor(0xFF1B1C22.toInt()); typeface = Typeface.create("sans-serif-black", Typeface.ITALIC)
       background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(0xFFFFE259.toInt(), 0xFFFFB800.toInt())).apply { cornerRadius = dp(24).toFloat() }
@@ -65,22 +66,22 @@ class MainActivity : Activity() {
       setOnChildScrollUpCallback { _, _ -> tab != 0 || inList || scroll.scrollY > 0 }
     }
     root.addView(refresh, LinearLayout.LayoutParams(-1, 0, 1f))
-    val nav = LinearLayout(this).apply { setBackgroundColor(card1); elevation = dp(8).toFloat() }
-    listOf(R.drawable.n_home to "خانه", R.drawable.n_grid to "دسته‌ها", R.drawable.n_bell to "تازه‌ها", R.drawable.n_user to "تنظیمات").forEachIndexed { i, (icon, name) ->
-      val image = ImageView(this).apply { setImageResource(icon); setPadding(dp(18), dp(4), dp(18), dp(4)) }
-      val label = text(name, 11f).apply { gravity = Gravity.CENTER }
+    val nav = LinearLayout(this).apply { background = round(card1, 32); elevation = dp(12).toFloat(); setPadding(dp(6), dp(6), dp(6), dp(6)); gravity = Gravity.CENTER_VERTICAL }
+    tabs.clear()
+    listOf(R.drawable.n_home to "خانه", R.drawable.n_grid to "دسته‌ها", R.drawable.n_bell to "تازه‌ها", R.drawable.n_user to "تنظیمات").forEachIndexed { i, (res, name) ->
+      val image = ImageView(this).apply { setImageResource(res) }
+      val label = text(name, 11.5f).apply { setPadding(dp(6), 0, dp(6), 0); maxLines = 1 }
       tabs.add(image to label)
-      nav.addView(LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(8))
-        addView(FrameLayout(context).apply {
-          addView(image, FrameLayout.LayoutParams(dp(60), dp(30), Gravity.CENTER))
-          if (i == 2) { badge = text("", 9f, Color.WHITE).apply { gravity = Gravity.CENTER; background = round(0xFFE5484D.toInt(), 9); visibility = View.GONE }
-            addView(badge, FrameLayout.LayoutParams(dp(18), dp(18), Gravity.TOP or Gravity.END)) }
-        }, LinearLayout.LayoutParams(dp(66), dp(32))); addView(label)
-        setOnClickListener { when (i) { 0 -> home(); 1 -> categories(); 2 -> news(); else -> settings() } }
-      }, LinearLayout.LayoutParams(0, -2, 1f))
+      val item = FrameLayout(this)
+      item.addView(LinearLayout(this).apply { gravity = Gravity.CENTER; addView(image, LinearLayout.LayoutParams(dp(23), dp(23))); addView(label) }, FrameLayout.LayoutParams(-1, -1))
+      if (i == 2) {
+        badge = text("", 9f, Color.WHITE).apply { gravity = Gravity.CENTER; background = round(0xFFE5484D.toInt(), 9); visibility = View.GONE }
+        item.addView(badge, FrameLayout.LayoutParams(dp(18), dp(18), Gravity.TOP or Gravity.END))
+      }
+      item.setOnClickListener { when (i) { 0 -> home(); 1 -> categories(); 2 -> news(); else -> settings() } }
+      nav.addView(item, LinearLayout.LayoutParams(0, dp(46), 1f))
     }
-    root.addView(nav)
+    root.addView(nav, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(14), dp(4), dp(14), dp(10)) })
     setContentView(root)
     setup()
     Events.schedule(this); Track.alive(this); home()
@@ -90,8 +91,14 @@ class MainActivity : Activity() {
   private fun select(i: Int) {
     tab = i
     tabs.forEachIndexed { n, (image, label) ->
-      image.background = if (n == i) round(gold, 16) else null
-      image.setColorFilter(if (n == i) 0xFF15161B.toInt() else 0xFF8A8D96.toInt()); label.setTextColor(if (n == i) ink else 0xFF8A8D96.toInt())
+      val on = n == i
+      val item = image.parent as LinearLayout
+      item.background = if (on) round(gold, 26) else null
+      label.visibility = if (on) View.VISIBLE else View.GONE
+      image.setColorFilter(if (on) 0xFF1B1C22.toInt() else 0xFF8A8D96.toInt()); label.setTextColor(0xFF1B1C22.toInt())
+      val frame = item.parent as View
+      frame.layoutParams = (frame.layoutParams as LinearLayout.LayoutParams).apply { weight = if (on) 1.9f else 1f }
+      if (on) image.apply { scaleX = 0.6f; scaleY = 0.6f; animate().scaleX(1f).scaleY(1f).setDuration(250).start() }
     }
   }
 
@@ -216,8 +223,13 @@ class MainActivity : Activity() {
       body.addView(search, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(14), dp(12), dp(14), dp(6)) })
       strip(ordered().filter { !hidden(it.getString("slug")) }.map { r ->
         LinearLayout(this).apply {
-          gravity = Gravity.CENTER_VERTICAL; background = round(card1, 16); setPadding(dp(10), dp(8), dp(10), dp(8))
-          addView(icon(r, 30)); addView(chip(fa(r.optInt("count").toString()), page, ink), LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(10) })
+          orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+          addView(FrameLayout(context).apply {
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xFFFFE259.toInt(), 0xFFFF7A00.toInt())).apply { shape = GradientDrawable.OVAL }
+            setPadding(dp(3), dp(3), dp(3), dp(3))
+            addView(FrameLayout(context).apply { background = round(card1, 40); setPadding(dp(13), dp(13), dp(13), dp(13)); addView(icon(r, 32)) })
+          }, LinearLayout.LayoutParams(dp(64), dp(64)))
+          addView(text(r.getString("name"), 10.5f, ink).apply { gravity = Gravity.CENTER; maxLines = 1; setPadding(0, dp(5), 0, 0) }, LinearLayout.LayoutParams(dp(72), -2))
           setOnClickListener { list(r.getString("name"), "&cat=" + r.getString("slug")) }; pressable()
         }
       })
@@ -229,7 +241,14 @@ class MainActivity : Activity() {
   private fun section(r: JSONObject) {
     val slug = r.getString("slug"); val name = r.getString("name")
     val line = LinearLayout(this).apply { setPadding(dp(11), dp(3), dp(11), dp(6)) }
+    val showcase = FrameLayout(this)
     fun fill(a: JSONArray) {
+      if (slug.isEmpty()) {
+        showcase.removeAllViews()
+        val slides = (0 until minOf(8, a.length())).map { card(a.getJSONObject(it), width - dp(28)) }
+        if (slides.isNotEmpty()) showcase.addView(Slider(this, slides))
+        return
+      }
       line.removeAllViews()
       for (i in 0 until a.length()) line.addView(card(a.getJSONObject(i), width * 84 / 100), LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(5); marginEnd = dp(5) })
     }
@@ -253,7 +272,8 @@ class MainActivity : Activity() {
       addView(chip("مشاهده همه", card1, ink, 11f).apply { setOnClickListener { list(name, "&cat=$slug&sort=" + sort.first) } }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(6) })
     }, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(12), dp(14), dp(12), dp(6)) })
     fill(r.getJSONArray("items"))
-    body.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; layoutDirection = View.LAYOUT_DIRECTION_RTL; addView(line) })
+    if (slug.isEmpty()) body.addView(showcase, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(14), 0, dp(14), 0) })
+    else body.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; layoutDirection = View.LAYOUT_DIRECTION_RTL; addView(line) })
   }
 
   private fun sortSheet(title: String, current: String, pick: (Pair<String, String>) -> Unit) {
@@ -359,6 +379,10 @@ class MainActivity : Activity() {
       text = "اعلان مطالب جدید و آپدیت"; typeface = font; textSize = 13f; setTextColor(ink); background = round(card1, 18); setPadding(dp(16), dp(14), dp(16), dp(14))
       isChecked = prefs.getBoolean("notify", true); setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean("notify", on).apply() }
     }, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(14), 0, dp(14), 0) })
+    val power = getSystemService(android.os.PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
+    helper(R.drawable.n_bell, "ارسال سریع‌تر در پس‌زمینه", if (power) "فعال است" else "اختیاری؛ برای رسیدن به‌موقع اعلان", power) { if (!power) battery() }
+    if (Build.MANUFACTURER.equals("Xiaomi", true))
+      helper(R.drawable.ic_ver, "شروع خودکار شیائومی", "اختیاری؛ اگر اعلان دیر می‌رسد", false) { openSettings(Intent().setClassName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")) }
     header("چیدمان صفحه خانه")
     val slugs = ordered().map { it.getString("slug") }
     ordered().forEachIndexed { i, r ->
@@ -381,22 +405,18 @@ class MainActivity : Activity() {
     }
   }
 
-  // asked once, right after the first start: permission, battery, then Xiaomi's auto-start
+  private fun helper(res: Int, title: String, note: String, done: Boolean, run: () -> Unit) {
+    val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; background = round(card1, 20); setPadding(dp(14), dp(12), dp(14), dp(12)); setOnClickListener { run() }; pressable() }
+    row.addView(vector(res, 0xFF1B1C22.toInt(), 40).apply { background = round(if (done) 0xFF7BE0A8.toInt() else gold, 20); setPadding(dp(9), dp(9), dp(9), dp(9)) })
+    row.addView(LinearLayout(this).apply {
+      orientation = LinearLayout.VERTICAL; setPadding(dp(12), 0, dp(12), 0)
+      addView(text(title, 13f, ink)); addView(text(note, 10.5f, 0xFF8A8D96.toInt()))
+    }, LinearLayout.LayoutParams(0, -2, 1f))
+    body.addView(row, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(14), dp(8), dp(14), 0) })
+  }
+
   private fun setup() {
     if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != 0) requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
-    else background()
-  }
-  override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) { if (code == 1) background() }
-  private fun background() {
-    if (prefs.getBoolean("asked", false)) return
-    prefs.edit().putBoolean("asked", true).apply()
-    android.app.AlertDialog.Builder(this).setTitle("دریافت به‌موقع اعلان‌ها").setMessage("برای اینکه خبر مطالب جدید سر وقت برسد، در صفحه بعد «اجازه» را بزنید.")
-      .setPositiveButton("ادامه") { _, _ ->
-        if (Build.MANUFACTURER.equals("Xiaomi", true)) android.app.AlertDialog.Builder(this).setMessage("در گوشی شیائومی گزینه «شروع خودکار» را هم برای Video Plugins روشن کنید.")
-          .setPositiveButton("باز کردن") { _, _ -> openSettings(Intent().setClassName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")) }
-          .setOnDismissListener { battery() }.show()
-        else battery()
-      }.show()
   }
   private fun battery() {
     if (!getSystemService(android.os.PowerManager::class.java).isIgnoringBatteryOptimizations(packageName))
