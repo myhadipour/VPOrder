@@ -69,7 +69,8 @@ object Track {
 object Events {
   @Synchronized
   fun check(c: Context) {
-    val a = JSONArray(Net.api("events&_=" + System.currentTimeMillis()))
+    if (!c.getSharedPreferences("prefs", 0).getBoolean("notify", true)) return
+    val a = JSONArray(Net.api("news&_=" + System.currentTimeMillis()))
     val p = c.getSharedPreferences("events", 0)
     val last = p.getLong("last", -1)
     var top = maxOf(last, 0)
@@ -81,7 +82,7 @@ object Events {
       if (last < 0 || id <= last) continue       // first run stays quiet
       val open = PendingIntent.getActivity(c, e.getInt("post"), Intent(c, WebActivity::class.java).putExtra("url", e.getString("url")).putExtra("event", id / 1000), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
       val picture = try {
-        val raw = Net.bytes(org.json.JSONObject(Net.api("post&id=" + e.getInt("post"))).getString("image"))
+        val raw = Net.bytes(e.getString("image"))
         BitmapFactory.decodeByteArray(raw, 0, raw.size)
       } catch (x: Exception) { null }
       try {
@@ -95,10 +96,30 @@ object Events {
     }
     p.edit().putLong("last", top).apply()
   }
-  fun schedule(c: Context) = WorkManager.getInstance(c).enqueueUniquePeriodicWork("events", ExistingPeriodicWorkPolicy.KEEP,
+  fun schedule(c: Context) { Alarm.set(c); work(c) }
+  private fun work(c: Context) = WorkManager.getInstance(c).enqueueUniquePeriodicWork("events", ExistingPeriodicWorkPolicy.KEEP,
     PeriodicWorkRequestBuilder<EventWorker>(15, TimeUnit.MINUTES).setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build())
 }
 
 class EventWorker(c: Context, p: WorkerParameters) : Worker(c, p) {
   override fun doWork(): Result = try { Track.alive(applicationContext); Events.check(applicationContext); Result.success() } catch (e: Exception) { Result.retry() }
+}
+
+// a precise alarm between the 15 minute background jobs
+class Alarm : android.content.BroadcastReceiver() {
+  override fun onReceive(c: Context, i: Intent) {
+    set(c)
+    val pending = goAsync()
+    Thread { try { Events.check(c.applicationContext) } catch (e: Exception) { } finally { pending.finish() } }.start()
+  }
+  companion object {
+    fun set(c: Context) {
+      val minutes = c.getSharedPreferences("prefs", 0).getInt("every", 5)
+      val am = c.getSystemService(android.app.AlarmManager::class.java)
+      val p = PendingIntent.getBroadcast(c, 1, Intent(c, Alarm::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+      val at = android.os.SystemClock.elapsedRealtime() + minutes * 60_000L
+      try { am.setExactAndAllowWhileIdle(android.app.AlarmManager.ELAPSED_REALTIME_WAKEUP, at, p) }
+      catch (e: SecurityException) { am.setAndAllowWhileIdle(android.app.AlarmManager.ELAPSED_REALTIME_WAKEUP, at, p) }
+    }
+  }
 }
