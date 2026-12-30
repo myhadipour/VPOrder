@@ -12,6 +12,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 val MainActivity.account get() = getSharedPreferences("account", 0)
+val MainActivity.claims: Set<String> get() = getSharedPreferences("claims", 0).getStringSet("list", emptySet())!!
 private fun MainActivity.toast(t: String) = Toast.makeText(this, t, Toast.LENGTH_LONG).show()
 
 // runs a request in the background; an expired login leads back to the sign-in page
@@ -19,7 +20,7 @@ fun MainActivity.call(path: String, post: JSONObject? = null, done: (String) -> 
   val mine = request
   io.execute {
     try {
-      val out = Net.api(path, account.getString("token", null), post)
+      val out = Net.api(path, account.getString("token", null), post, claims.joinToString(","))
       runOnUiThread { if (mine == request) done(out) }
     } catch (e: ApiError) {
       runOnUiThread { toast(e.message ?: "خطا"); if (e.code == 401) { account.edit().clear().apply(); login() } }
@@ -53,10 +54,14 @@ fun MainActivity.login(register: Boolean = false) {
 }
 
 fun MainActivity.purchases() {
-  if (account.getString("token", null) == null) return login()
+  if (account.getString("token", null) == null && claims.isEmpty()) return login()
   blank("خریدها و دانلودها")
   call("purchases") { json ->
     val a = JSONArray(json)
+    if (account.getString("token", null) == null) {
+      body.addView(text("برای شما حساب ساخته می‌شود و اطلاعات آن به ایمیلتان می‌رود.", 12f).apply { setPadding(dp(20), dp(4), dp(20), dp(8)) })
+      menu("ورود به حساب", false) { login() }
+    }
     if (a.length() == 0) body.addView(text("هنوز خریدی ثبت نشده", 13f).apply { gravity = Gravity.CENTER; setPadding(0, dp(40), 0, 0) })
     for (i in 0 until a.length()) {
       val o = a.getJSONObject(i); val files = o.getJSONArray("files")
@@ -96,11 +101,11 @@ fun MainActivity.product(id: Int) {
       menu(label, true) { buy(o.getInt("download"), x.getInt("id"), o.getInt("id"), label) }
     }
     like(o)
-    if (o.optString("demo").isNotEmpty()) menu("▶  دیدن ویدیوی معرفی", false) { open(o.getString("demo")) }
     content(o.getString("html"), w)
     val g = o.getJSONArray("gallery")
-    if (g.length() > 0) header("تصاویر")
+    if (g.length() > 0) header("تست ابزار - ابزار به خوبی کار می‌کند")
     for (i in 0 until g.length()) picture(g.getString(i), w)
+    extras(o, w)
   }
 }
 
@@ -132,12 +137,107 @@ private fun MainActivity.content(html: String, w: Int) {
 }
 
 private fun MainActivity.buy(download: Int, price: Int, post: Int, label: String) {
-  if (account.getString("token", null) == null) { toast("اول وارد حساب شو"); return login() }
-  AlertDialog.Builder(this).setTitle("تأیید خرید").setMessage(label).setNegativeButton("انصراف", null).setPositiveButton("پرداخت") { _, _ ->
-    Track.send(this, "buy", post.toLong())
-    call("pay", JSONObject().put("download", download).put("price", price)) {
-      val o = JSONObject(it)
-      startActivityForResult(Intent(this, WebActivity::class.java).putExtra("url", o.getString("url")).putExtra("success", o.getString("success")).putExtra("failed", o.getString("failed")), 7)
+  val signed = account.getString("token", null) != null
+  val buyer = getSharedPreferences("buyer", 0)
+  val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), 0) }
+  fun input(hintText: String, key: String, type: Int) = EditText(this).apply { hint = hintText; inputType = type; setText(buyer.getString(key, "")); box.addView(this) }
+  val email = if (signed) null else input("ایمیل", "email", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
+  val phone = if (signed) null else input("شماره موبایل", "phone", InputType.TYPE_CLASS_PHONE)
+  AlertDialog.Builder(this).setTitle("تأیید خرید").setMessage(label + "\nاگر VPN روشن است، آن را خاموش کنید.").setView(box)
+    .setNegativeButton("انصراف", null).setPositiveButton("پرداخت") { _, _ ->
+      val data = JSONObject().put("download", download).put("price", price)
+      if (!signed) {
+        val mail = email!!.text.toString().trim(); val mobile = phone!!.text.toString().trim()
+        buyer.edit().putString("email", mail).putString("phone", mobile).apply()
+        // the key that lets this phone, and only it, see the order afterwards
+        val claim = java.util.UUID.randomUUID().toString() + java.util.UUID.randomUUID().toString()
+        getSharedPreferences("claims", 0).edit().putStringSet("list", (claims.toList().takeLast(19) + claim).toSet()).apply()
+        data.put("email", mail).put("phone", mobile).put("claim", claim)
+      }
+      Track.send(this, "buy", post.toLong())
+      call("pay", data) {
+        val o = JSONObject(it)
+        startActivityForResult(Intent(this, WebActivity::class.java).putExtra("url", o.getString("url")).putExtra("success", o.getString("success")).putExtra("failed", o.getString("failed")), 7)
+      }
+    }.show()
+}
+
+// demo video, important notes, tutorial, comments and related posts
+private fun MainActivity.extras(o: JSONObject, w: Int) {
+  val demo = o.optString("demo")
+  if (demo.isNotEmpty()) {
+    header("دمویی از ابزار")
+    val ext = Uri.parse(demo).path.orEmpty().substringAfterLast('.').lowercase()
+    if (ext in listOf("jpg", "jpeg", "png", "webp", "gif")) picture(demo, w) else player(demo, w, w * 9 / 16, "▶  پخش ویدیو")
+    menu("⬇  دانلود دمو", false) { download(demo, "demo." + ext.ifEmpty { "mp4" }) }
+  }
+  if (o.optString("music").isNotEmpty()) { header("دموی صدا"); player(o.getString("music"), w, dp(90), "▶  پخش صدا") }
+
+  header("توضیحات مهم")
+  val table = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = round(-1, 18); setPadding(dp(16), dp(6), dp(16), dp(6)) }
+  val info = o.getJSONArray("info")
+  for (i in 0 until info.length()) {
+    val row = info.getJSONArray(i)
+    table.addView(LinearLayout(this).apply {
+      setPadding(0, dp(11), 0, dp(11))
+      addView(text(row.getString(0), 12f, 0xFF8A8D96.toInt()), LinearLayout.LayoutParams(dp(120), -2))
+      addView(text(row.getString(1), 13f, ink), LinearLayout.LayoutParams(0, -2, 1f))
+    })
+  }
+  body.addView(table, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(16), 0, dp(16), 0) })
+  val tutorial = o.optString("tutorial")
+  if (tutorial.startsWith("http")) menu("🎬  مشاهده آموزش کار با ابزار", false) { open(tutorial) }
+
+  val tags = o.getJSONArray("tags")
+  if (tags.length() > 0) body.addView(text((0 until tags.length()).joinToString("   ") { "#" + tags.getString(it) }, 11f, 0xFF8A8D96.toInt()).apply { setPadding(dp(18), dp(12), dp(18), 0) })
+
+  val related = o.getJSONArray("related")
+  if (related.length() > 0) {
+    header("مطالب پیشنهادی")
+    val line = LinearLayout(this).apply { setPadding(dp(11), 0, dp(11), dp(4)) }
+    for (i in 0 until related.length()) {
+      val x = related.getJSONObject(i)
+      line.addView(LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        addView(cover(x, width * 6 / 10))
+        addView(text(x.getString("title"), 12f, ink).apply { setLines(2) }, LinearLayout.LayoutParams(width * 6 / 10, -2))
+        setOnClickListener { product(x.getInt("id")) }; pressable()
+      }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(5); marginEnd = dp(5) })
     }
-  }.show()
+    body.addView(HorizontalScrollView(this).apply { layoutDirection = android.view.View.LAYOUT_DIRECTION_RTL; isHorizontalScrollBarEnabled = false; addView(line) })
+  }
+
+  val comments = o.getJSONArray("comments")
+  header("دیدگاه‌ها")
+  for (i in 0 until comments.length()) {
+    val c = comments.getJSONObject(i)
+    body.addView(text(c.getString("name") + "\n" + c.getString("text"), 12.5f, ink).apply { background = round(-1, 16); setPadding(dp(14), dp(10), dp(14), dp(10)) },
+      LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(if (c.getBoolean("reply")) 40 else 16), dp(4), dp(16), dp(4)) })
+  }
+  val id = o.getInt("id")
+  menu("✎  ارسال دیدگاه", false) {
+    if (account.getString("token", null) == null) login() else {
+      val input = EditText(this).apply { hint = "نظر شما"; minLines = 3 }
+      AlertDialog.Builder(this).setTitle("ارسال دیدگاه").setView(input).setNegativeButton("انصراف", null).setPositiveButton("ارسال") { _, _ ->
+        call("comment", JSONObject().put("post", id).put("text", input.text.toString())) { toast(JSONObject(it).getString("message")) }
+      }.show()
+    }
+  }
+}
+
+// plays inside the page; loads only after a tap
+private fun MainActivity.player(url: String, w: Int, h: Int, label: String) {
+  val box = FrameLayout(this).apply { background = round(0xFF101116.toInt(), 18); clipToOutline = true }
+  val start = text(label, 15f, -1).apply { gravity = Gravity.CENTER }
+  box.addView(start, FrameLayout.LayoutParams(-1, -1))
+  start.setOnClickListener {
+    start.text = "در حال بارگذاری…"
+    val video = VideoView(this)
+    val bar = MediaController(this); bar.setAnchorView(video); video.setMediaController(bar)
+    video.setOnPreparedListener { start.visibility = android.view.View.GONE; video.start(); bar.show() }
+    video.setOnErrorListener { _, _, _ -> toast("پخش نشد"); open(url); true }
+    box.addView(video, 0, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
+    video.setVideoURI(Uri.parse(url))
+  }
+  body.addView(box, LinearLayout.LayoutParams(w, h).apply { setMargins(dp(14), dp(4), dp(14), dp(6)) })
 }

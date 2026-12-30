@@ -252,6 +252,15 @@ class MainActivity : Activity() {
   fun image(v: ImageView, url: String) {
     if (url.isEmpty()) return
     images.get(url)?.let { v.setImageBitmap(it); return }
+    if (Build.VERSION.SDK_INT >= 28 && url.substringBefore('?').endsWith(".gif", true)) {
+      io.execute {
+        try {
+          val d = android.graphics.ImageDecoder.decodeDrawable(android.graphics.ImageDecoder.createSource(java.nio.ByteBuffer.wrap(Net.bytes(url))))
+          runOnUiThread { v.setImageDrawable(d); (d as? android.graphics.drawable.AnimatedImageDrawable)?.start() }
+        } catch (e: Exception) { }
+      }
+      return
+    }
     io.execute {
       try {
         val raw = Net.bytes(url)

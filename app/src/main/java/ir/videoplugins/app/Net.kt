@@ -21,11 +21,12 @@ object Net {
     c.connectTimeout = 12000; c.readTimeout = 15000
     try { return c.inputStream.use { it.readBytes() } } finally { c.disconnect() }
   }
-  fun api(path: String, token: String? = null, post: org.json.JSONObject? = null): String {
+  fun api(path: String, token: String? = null, post: org.json.JSONObject? = null, claim: String? = null): String {
     val c = URL("$SITE/?rest_route=/vpapp/v1/$path").openConnection() as HttpURLConnection
     c.connectTimeout = 15000; c.readTimeout = 25000
     try {
       if (token != null) c.setRequestProperty("X-VP-Token", token)
+      if (!claim.isNullOrEmpty()) c.setRequestProperty("X-VP-Claim", claim)
       if (post != null) { c.doOutput = true; c.setRequestProperty("Content-Type", "application/json"); c.outputStream.use { it.write(post.toString().toByteArray()) } }
       if (c.responseCode >= 400) {
         val m = try { org.json.JSONObject(String(c.errorStream.readBytes())).getString("message") } catch (e: Exception) { "خطای سایت ${c.responseCode}" }
