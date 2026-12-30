@@ -39,6 +39,8 @@ class WebActivity : Activity() {
         Toast.makeText(this, "دانلود شروع شد", Toast.LENGTH_SHORT).show()
       } catch (e: Exception) { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
     }
+    val event = intent.getLongExtra("event", 0)
+    if (b == null && event > 0) Track.send(this, "opened", event)
     web.loadUrl(intent.getStringExtra("url") ?: SITE)
   }
   override fun onBackPressed() { if (web.canGoBack()) web.goBack() else super.onBackPressed() }

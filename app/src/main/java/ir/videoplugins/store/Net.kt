@@ -24,6 +24,32 @@ object Net {
   fun api(path: String) = String(bytes("$SITE/?rest_route=/vpapp/v1/$path"))
 }
 
+// anonymous usage counts for the site's statistics page
+object Track {
+  private val io = java.util.concurrent.Executors.newSingleThreadExecutor()
+  fun send(c: Context, type: String, ref: Long = 0) {
+    val p = c.getSharedPreferences("track", 0)
+    val id = p.getString("id", null) ?: java.util.UUID.randomUUID().toString().also { p.edit().putString("id", it).apply() }
+    io.execute {
+      try {
+        val version = c.packageManager.getPackageInfo(c.packageName, 0).versionName
+        val body = org.json.JSONObject().put("device", id).put("type", type).put("ref", ref).put("info", "$version · Android ${Build.VERSION.RELEASE}")
+        val con = URL("$SITE/?rest_route=/vpapp/v1/track").openConnection() as HttpURLConnection
+        con.connectTimeout = 10000; con.readTimeout = 10000; con.doOutput = true
+        con.setRequestProperty("Content-Type", "application/json")
+        con.outputStream.use { it.write(body.toString().toByteArray()) }
+        con.inputStream.close(); con.disconnect()
+      } catch (e: Exception) { }
+    }
+  }
+  // at most once in 12 hours
+  fun alive(c: Context) {
+    val p = c.getSharedPreferences("track", 0)
+    if (System.currentTimeMillis() - p.getLong("ping", 0) < 43_200_000L) return
+    p.edit().putLong("ping", System.currentTimeMillis()).apply(); send(c, "install")
+  }
+}
+
 // notifies once for every new badge event of the site
 object Events {
   @Synchronized
@@ -38,12 +64,13 @@ object Events {
       val e = a.getJSONObject(i); val id = e.getLong("id")
       top = maxOf(top, id)
       if (last < 0 || id <= last) continue       // first run stays quiet
-      val open = PendingIntent.getActivity(c, e.getInt("post"), Intent(c, WebActivity::class.java).putExtra("url", e.getString("url")), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+      val open = PendingIntent.getActivity(c, e.getInt("post"), Intent(c, WebActivity::class.java).putExtra("url", e.getString("url")).putExtra("event", id / 1000), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
       try {
         nm.notify(e.getInt("post"), NotificationCompat.Builder(c, "posts").setSmallIcon(R.drawable.ic_stat_vp)
           .setLargeIcon(BitmapFactory.decodeResource(c.resources, R.drawable.vp_mark))
           .setContentTitle(if (e.getString("type") == "2") "محصول آپدیت شد" else "محصول جدید منتشر شد")
           .setContentText(e.getString("title")).setContentIntent(open).setAutoCancel(true).build())
+        if (nm.areNotificationsEnabled()) Track.send(c, "received", id / 1000)
       } catch (x: SecurityException) { }
     }
     p.edit().putLong("last", top).apply()
@@ -53,5 +80,5 @@ object Events {
 }
 
 class EventWorker(c: Context, p: WorkerParameters) : Worker(c, p) {
-  override fun doWork(): Result = try { Events.check(applicationContext); Result.success() } catch (e: Exception) { Result.retry() }
+  override fun doWork(): Result = try { Track.alive(applicationContext); Events.check(applicationContext); Result.success() } catch (e: Exception) { Result.retry() }
 }

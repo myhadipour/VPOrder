@@ -1,15 +1,16 @@
 <?php
 /* Plugin Name: VP Store API
  * Description: API برای اپلیکیشن مشتریان ویدیو پلاگین
- * Version: 1.0 */
+ * Version: 1.2 */
 if (!defined('ABSPATH')) exit;
+require_once __DIR__ . '/vps-stats.php';
 
 function vps_item($p) {
     $price = '';
     $dl = get_posts(array('post_type' => 'download', 'name' => $p->post_name, 'posts_per_page' => 1, 'fields' => 'ids'));
     if ($dl && function_exists('edd_get_download_price')) $price = edd_get_download_price($dl[0]);
     return array('id' => $p->ID, 'title' => html_entity_decode(get_the_title($p), ENT_QUOTES, 'UTF-8'),
-        'url' => get_permalink($p), 'image' => (string) get_the_post_thumbnail_url($p, 'medium'),
+        'url' => get_permalink($p), 'image' => (string) get_the_post_thumbnail_url($p, 'large'),
         'badge' => (string) get_post_meta($p->ID, 'is_newpost', true), 'price' => (string) $price);
 }
 function vps_posts($args) {
@@ -19,7 +20,7 @@ function vps_posts($args) {
 add_action('rest_api_init', function () {
     $route = function ($path, $cb) { register_rest_route('vpapp/v1', $path, array('methods' => 'GET', 'callback' => $cb, 'permission_callback' => '__return_true')); };
     $route('/home', function () {
-        $data = get_transient('vps_home');
+        $data = get_transient('vps_home2');
         if ($data) return $data;
         $cats = array('after-effects' => 'افتر افکت', 'davinci-resolve' => 'داوینچی', 'premiere-pro' => 'پریمیر پرو', 'photoshop' => 'فتوشاپ', 'cinema-4d' => 'سینما فوردی',
             'footage' => 'فوتیج', 'software' => 'نرم‌افزار', 'blender' => 'بلندر', 'illustrator' => 'ایلاستریتور', 'ai' => 'هوش مصنوعی');
@@ -28,12 +29,18 @@ add_action('rest_api_init', function () {
             $rows[] = array('slug' => $slug, 'name' => $name, 'items' => vps_posts(array('numberposts' => 10, 'category_name' => $slug)));
         $history = function_exists('edd_get_option') ? (int) edd_get_option('purchase_history_page') : 0;
         $data = array('rows' => $rows, 'orders' => $history ? get_permalink($history) : home_url('/'));
-        set_transient('vps_home', $data, 5 * MINUTE_IN_SECONDS);
+        set_transient('vps_home2', $data, 5 * MINUTE_IN_SECONDS);
         return $data;
     });
     $route('/posts', function ($r) {
         return vps_posts(array('numberposts' => 20, 'paged' => max(1, (int) $r['page']),
             'category_name' => sanitize_title($r['cat']), 's' => sanitize_text_field($r['s']), 'suppress_filters' => false));
+    });
+    $route('/post', function ($r) {
+        $p = get_post((int) $r['id']);
+        if (!$p || $p->post_type !== 'post' || $p->post_status !== 'publish' || $p->post_password !== '') return new WP_Error('nf', 'not found', array('status' => 404));
+        $text = trim(wp_strip_all_tags(strip_shortcodes($p->post_content)));
+        return array('text' => html_entity_decode(wp_trim_words($text, 120), ENT_QUOTES, 'UTF-8'), 'date' => get_the_date('Y/m/d', $p));
     });
     $route('/events', function () { return get_option('vps_events', array()); });
 });
@@ -47,7 +54,7 @@ function vps_event($meta_id, $post_id, $key, $value) {
     $events[] = array('id' => (int) (microtime(true) * 1000), 'post' => (int) $post_id, 'type' => (string) $value, 'time' => time(),
         'title' => html_entity_decode(get_the_title($post_id), ENT_QUOTES, 'UTF-8'), 'url' => get_permalink($post_id));
     update_option('vps_events', array_slice($events, -30), false);
-    delete_transient('vps_home');
+    delete_transient('vps_home2');
 }
 add_action('added_post_meta', 'vps_event', 10, 4);
 add_action('updated_post_meta', 'vps_event', 10, 4);
