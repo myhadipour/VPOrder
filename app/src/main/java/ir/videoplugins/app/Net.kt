@@ -79,12 +79,17 @@ object Events {
       val e = a.getJSONObject(i); val id = e.getLong("id")
       top = maxOf(top, id)
       if (last < 0 || id <= last) continue       // first run stays quiet
-      val open = PendingIntent.getActivity(c, e.getInt("post"), Intent(c, MainActivity::class.java).putExtra("post", e.getInt("post")).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra("event", id / 1000), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+      val open = PendingIntent.getActivity(c, e.getInt("post"), Intent(c, WebActivity::class.java).putExtra("url", e.getString("url")).putExtra("event", id / 1000), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+      val picture = try {
+        val raw = Net.bytes(org.json.JSONObject(Net.api("post&id=" + e.getInt("post"))).getString("image"))
+        BitmapFactory.decodeByteArray(raw, 0, raw.size)
+      } catch (x: Exception) { null }
       try {
         nm.notify(e.getInt("post"), NotificationCompat.Builder(c, "posts").setSmallIcon(R.drawable.ic_stat_vp)
           .setLargeIcon(BitmapFactory.decodeResource(c.resources, R.drawable.vp_mark))
           .setContentTitle(if (e.getString("type") == "2") "محصول آپدیت شد" else "محصول جدید منتشر شد")
-          .setContentText(e.getString("title")).setContentIntent(open).setAutoCancel(true).build())
+          .setContentText(e.getString("title")).setColor(0xFFFFCC00.toInt())
+          .setStyle(if (picture != null) NotificationCompat.BigPictureStyle().bigPicture(picture) else NotificationCompat.BigTextStyle().bigText(e.getString("title"))).setContentIntent(open).setAutoCancel(true).build())
         if (nm.areNotificationsEnabled()) Track.send(c, "received", id / 1000)
       } catch (x: SecurityException) { }
     }
