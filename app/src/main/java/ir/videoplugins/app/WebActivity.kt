@@ -25,13 +25,13 @@ class WebActivity : Activity() {
     val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(0xFF0E0F13.toInt()); fitsSystemWindows = true; layoutDirection = View.LAYOUT_DIRECTION_RTL }
     val progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { progressTintList = android.content.res.ColorStateList.valueOf(0xFFFFCC00.toInt()) }
     web = WebView(this)
-    fun button(t: String, run: () -> Unit) = TextView(this).apply { text = t; textSize = 18f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; setPadding(dp(16), dp(10), dp(16), dp(10)); setOnClickListener { run() } }
+    fun button(res: Int, run: () -> Unit) = ImageView(this).apply { setImageResource(res); setColorFilter(Color.WHITE); setPadding(dp(14), dp(11), dp(14), dp(11)); layoutParams = LinearLayout.LayoutParams(dp(52), dp(46)); setOnClickListener { run() } }
     root.addView(LinearLayout(this).apply {
       gravity = Gravity.CENTER_VERTICAL
-      addView(button("→") { finish() })
+      addView(button(R.drawable.ic_back) { finish() })
       addView(TextView(context).apply { text = "Video Plugins"; textSize = 15f; setTextColor(0xFFFFCC00.toInt()); gravity = Gravity.CENTER }, LinearLayout.LayoutParams(0, -2, 1f))
-      addView(button("⟳") { web.reload() })
-      addView(button("⤴") { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, web.url ?: start), "اشتراک‌گذاری")) })
+      addView(button(R.drawable.ic_ver) { web.reload() })
+      addView(button(R.drawable.ic_share) { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, web.url ?: start), "اشتراک‌گذاری")) })
     })
     root.addView(progress, LinearLayout.LayoutParams(-1, dp(3)))
     root.addView(web, LinearLayout.LayoutParams(-1, 0, 1f))
