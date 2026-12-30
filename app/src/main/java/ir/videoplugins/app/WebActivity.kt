@@ -14,6 +14,7 @@ import android.widget.*
 // the site itself, inside the app
 class WebActivity : Activity() {
   private lateinit var web: WebView
+  private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
   override fun onCreate(b: Bundle?) {
     super.onCreate(b)
