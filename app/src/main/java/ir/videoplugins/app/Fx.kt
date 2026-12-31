@@ -59,23 +59,20 @@ class Slider(a: Activity, private val pages: List<View>, private val delay: Long
   init {
     orientation = VERTICAL
     addView(stage, LayoutParams(-1, -2)); addView(dots, LayoutParams(-1, -2))
-    stage.clipChildren = false; stage.clipToPadding = false; clipChildren = false; stage.setPadding(0, 0, 0, dp(26))
+    stage.clipChildren = false; stage.clipToPadding = false; clipChildren = false; 
     pages.forEach { stage.addView(it, FrameLayout.LayoutParams(-1, -2)); it.visibility = View.INVISIBLE; dots.addView(View(a), LayoutParams(dp(7), dp(7)).apply { marginStart = dp(3); marginEnd = dp(3) }) }
     show(0)
   }
 
   private fun show(to: Int) {
     removeCallbacks(next)
+    val old = pages[index]
     index = (to + pages.size) % pages.size
-    for (k in pages.indices.reversed()) {
-      val page = pages[(index + k) % pages.size]
-      page.animate().cancel()
-      if (k > 2) { page.visibility = View.INVISIBLE; continue }
-      page.visibility = View.VISIBLE; page.bringToFront()
-      val scale = 1f - 0.07f * k
-      page.pivotY = page.height.toFloat()
-      page.animate().scaleX(scale).scaleY(scale).translationY(dp(13 * k).toFloat()).alpha(if (k == 0) 1f else if (k == 1) 0.55f else 0.28f).setDuration(550).start()
-    }
+    val now = pages[index]
+    pages.forEach { it.animate().cancel(); if (it !== old && it !== now) it.visibility = View.INVISIBLE }
+    if (old !== now) old.animate().alpha(0f).setDuration(450).withEndAction { old.visibility = View.INVISIBLE }.start()
+    now.visibility = View.VISIBLE; now.bringToFront(); now.alpha = 0f; now.scaleX = 1.04f; now.scaleY = 1.04f
+    now.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(600).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
     for (i in pages.indices) dots.getChildAt(i).apply {
       layoutParams = (layoutParams as LayoutParams).apply { width = dp(if (i == index) 20 else 7) }
       background = GradientDrawable().apply { cornerRadius = dp(4).toFloat(); setColor(if (i == index) 0xFFFFCC00.toInt() else 0xFFD3D5DB.toInt()) }

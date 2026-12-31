@@ -31,7 +31,7 @@ class WebActivity : Activity() {
       addView(button(R.drawable.ic_back) { finish() })
       addView(TextView(context).apply { text = "Video Plugins"; textSize = 15f; setTextColor(0xFFFFCC00.toInt()); gravity = Gravity.CENTER }, LinearLayout.LayoutParams(0, -2, 1f))
       addView(button(R.drawable.ic_ver) { web.reload() })
-      addView(button(R.drawable.ic_share) { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, web.url ?: start), "اشتراک‌گذاری")) })
+      addView(button(R.drawable.ic_share) { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, web.url ?: start), "اشتراک گذاری")) })
     })
     root.addView(progress, LinearLayout.LayoutParams(-1, dp(3)))
     root.addView(web, LinearLayout.LayoutParams(-1, 0, 1f))
