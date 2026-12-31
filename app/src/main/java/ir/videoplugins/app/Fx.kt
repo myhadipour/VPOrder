@@ -29,10 +29,10 @@ fun View.rise(delay: Long = 0) { alpha = 0f; translationY = dp(18).toFloat(); an
 
 fun pulse(v: View) = ObjectAnimator.ofFloat(v, "alpha", 1f, 0.4f).apply { duration = 700; repeatMode = ValueAnimator.REVERSE; repeatCount = ValueAnimator.INFINITE; start() }
 
-fun splash(a: Activity) {
+fun splash(a: Activity, dark: Boolean) {
   val root = a.window.decorView as ViewGroup
   val cover = FrameLayout(a).apply {
-    background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xFF3A3E48.toInt(), 0xFF17181D.toInt(), 0xFF08090A.toInt())); isClickable = true
+    background = GradientDrawable(GradientDrawable.Orientation.TL_BR, if (dark) intArrayOf(0xFF3A3E48.toInt(), 0xFF17181D.toInt(), 0xFF08090A.toInt()) else intArrayOf(0xFFFFFFFF.toInt(), 0xFFF2F7F5.toInt(), 0xFFDCEFE6.toInt())); isClickable = true
   }
   fun ring(size: Int, color: Int, sweep: Float, speed: Float) {
     val v = object : View(a) {
@@ -48,10 +48,10 @@ fun splash(a: Activity) {
     v.animate().alpha(1f).scaleX(1f).scaleY(1f).rotation(speed).setDuration(2000).start()
   }
   ring(232, 0xFFFFCC00.toInt(), 70f, 260f)
-  ring(264, 0x40FFFFFF, 110f, -200f)
-  val logo = ImageView(a).apply { setImageResource(R.drawable.vp_mark) }
+  ring(264, if (dark) 0x40FFFFFF else 0x401C1C1E, 110f, -200f)
+  val logo = ImageView(a).apply { setImageResource(R.drawable.vp_mark); if (!dark) setColorFilter(0xFF1C1C1E.toInt()) }
   cover.addView(logo, FrameLayout.LayoutParams(cover.dp(150), cover.dp(150), Gravity.CENTER))
-  val name = TextView(a).apply { text = "VIDEO PLUGINS"; setTextColor(Color.WHITE); textSize = 22f; letterSpacing = 0.5f; gravity = Gravity.CENTER
+  val name = TextView(a).apply { text = "VIDEO PLUGINS"; setTextColor(if (dark) Color.WHITE else 0xFF1C1C1E.toInt()); textSize = 22f; letterSpacing = 0.5f; gravity = Gravity.CENTER
     typeface = android.graphics.Typeface.create("sans-serif-black", android.graphics.Typeface.ITALIC) }
   cover.addView(name, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { bottomMargin = cover.dp(110) })
   root.addView(cover, ViewGroup.LayoutParams(-1, -1))
@@ -91,7 +91,7 @@ object Reveal {
     root.addView(veil, ViewGroup.LayoutParams(-1, -1))
     val far = Math.hypot(old.width.toDouble(), old.height.toDouble()).toFloat()
     ValueAnimator.ofFloat(0f, far).apply {
-      startDelay = 120; duration = 700
+      duration = 650
       interpolator = android.view.animation.AccelerateDecelerateInterpolator()
       addUpdateListener { radius = it.animatedValue as Float; veil.invalidate() }
       addListener(object : android.animation.AnimatorListenerAdapter() { override fun onAnimationEnd(x: android.animation.Animator) { root.removeView(veil) } })
