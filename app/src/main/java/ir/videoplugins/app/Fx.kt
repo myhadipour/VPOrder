@@ -49,7 +49,7 @@ fun splash(a: Activity) {
 }
 
 // large rotating banner for the newest products; swipe or wait
-class Slider(a: Activity, private val pages: List<View>) : LinearLayout(a) {
+class Slider(a: Activity, private val pages: List<View>, private val delay: Long) : LinearLayout(a) {
   private var index = 0
   private var downX = 0f
   private val stage = FrameLayout(a)
@@ -59,20 +59,28 @@ class Slider(a: Activity, private val pages: List<View>) : LinearLayout(a) {
   init {
     orientation = VERTICAL
     addView(stage, LayoutParams(-1, -2)); addView(dots, LayoutParams(-1, -2))
+    stage.clipChildren = false; stage.clipToPadding = false; clipChildren = false; stage.setPadding(0, 0, 0, dp(26))
     pages.forEach { stage.addView(it, FrameLayout.LayoutParams(-1, -2)); it.visibility = View.INVISIBLE; dots.addView(View(a), LayoutParams(dp(7), dp(7)).apply { marginStart = dp(3); marginEnd = dp(3) }) }
     show(0)
   }
 
   private fun show(to: Int) {
     removeCallbacks(next)
-    pages[index].visibility = View.INVISIBLE
     index = (to + pages.size) % pages.size
-    pages[index].apply { visibility = View.VISIBLE; alpha = 0f; animate().alpha(1f).setDuration(350).start() }
+    for (k in pages.indices.reversed()) {
+      val page = pages[(index + k) % pages.size]
+      page.animate().cancel()
+      if (k > 2) { page.visibility = View.INVISIBLE; continue }
+      page.visibility = View.VISIBLE; page.bringToFront()
+      val scale = 1f - 0.07f * k
+      page.pivotY = page.height.toFloat()
+      page.animate().scaleX(scale).scaleY(scale).translationY(dp(13 * k).toFloat()).alpha(if (k == 0) 1f else if (k == 1) 0.55f else 0.28f).setDuration(550).start()
+    }
     for (i in pages.indices) dots.getChildAt(i).apply {
       layoutParams = (layoutParams as LayoutParams).apply { width = dp(if (i == index) 20 else 7) }
       background = GradientDrawable().apply { cornerRadius = dp(4).toFloat(); setColor(if (i == index) 0xFFFFCC00.toInt() else 0xFFD3D5DB.toInt()) }
     }
-    postDelayed(next, 4500)
+    if (delay > 0) postDelayed(next, delay)
   }
 
   override fun onDetachedFromWindow() { removeCallbacks(next); super.onDetachedFromWindow() }
