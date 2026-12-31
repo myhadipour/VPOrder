@@ -55,7 +55,7 @@ fun splash(a: Activity, dark: Boolean) {
     typeface = android.graphics.Typeface.create("sans-serif-black", android.graphics.Typeface.ITALIC) }
   cover.addView(name, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { bottomMargin = cover.dp(110) })
   root.addView(cover, ViewGroup.LayoutParams(-1, -1))
-  logo.scaleX = 0.2f; logo.scaleY = 0.2f; logo.alpha = 0f; logo.rotationY = -90f
+  logo.scaleX = 0.75f; logo.scaleY = 0.75f
   logo.animate().scaleX(1f).scaleY(1f).alpha(1f).rotationY(0f).setDuration(900).setInterpolator(OvershootInterpolator(1.4f)).start()
   name.alpha = 0f
   name.animate().alpha(1f).setStartDelay(500).setDuration(600).start()
