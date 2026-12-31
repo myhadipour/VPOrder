@@ -67,12 +67,18 @@ class Slider(a: Activity, private val pages: List<View>, private val delay: Long
   private fun show(to: Int) {
     removeCallbacks(next)
     val old = pages[index]
+    val step = if (to >= index) 1 else -1
     index = (to + pages.size) % pages.size
     val now = pages[index]
-    pages.forEach { it.animate().cancel(); if (it !== old && it !== now) it.visibility = View.INVISIBLE }
-    if (old !== now) old.animate().alpha(0f).setDuration(450).withEndAction { old.visibility = View.INVISIBLE }.start()
-    now.visibility = View.VISIBLE; now.bringToFront(); now.alpha = 0f; now.scaleX = 1.04f; now.scaleY = 1.04f
-    now.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(600).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+    pages.forEach { it.animate().cancel(); it.translationX = 0f; it.alpha = 1f; if (it !== old && it !== now) it.visibility = View.INVISIBLE }
+    now.visibility = View.VISIBLE
+    if (old !== now && stage.width > 0) {
+      val w = stage.width.toFloat() + dp(12)
+      val ease = android.view.animation.DecelerateInterpolator(2f)
+      now.translationX = -step * w
+      now.animate().translationX(0f).setDuration(520).setInterpolator(ease).start()
+      old.animate().translationX(step * w).setDuration(520).setInterpolator(ease).withEndAction { old.visibility = View.INVISIBLE; old.translationX = 0f }.start()
+    }
     for (i in pages.indices) dots.getChildAt(i).apply {
       layoutParams = (layoutParams as LayoutParams).apply { width = dp(if (i == index) 20 else 7) }
       background = GradientDrawable().apply { cornerRadius = dp(4).toFloat(); setColor(if (i == index) 0xFFFFCC00.toInt() else 0xFFD3D5DB.toInt()) }
