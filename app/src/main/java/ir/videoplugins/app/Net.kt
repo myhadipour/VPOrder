@@ -80,7 +80,7 @@ object Events {
       val e = a.getJSONObject(i); val id = e.getLong("id")
       top = maxOf(top, id)
       if (last < 0 || id <= last) continue       // first run stays quiet
-      val open = PendingIntent.getActivity(c, e.getInt("post"), Intent(c, WebActivity::class.java).putExtra("url", e.getString("url")).putExtra("event", id / 1000), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+      val open = PendingIntent.getActivity(c, e.getInt("post"), Intent(c, MainActivity::class.java).putExtra("post", e.getInt("post")).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra("event", id / 1000), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
       val picture = try {
         val raw = Net.bytes(e.getString("image"))
         BitmapFactory.decodeByteArray(raw, 0, raw.size)
