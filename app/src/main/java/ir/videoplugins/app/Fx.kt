@@ -32,17 +32,72 @@ fun pulse(v: View) = ObjectAnimator.ofFloat(v, "alpha", 1f, 0.4f).apply { durati
 fun splash(a: Activity) {
   val root = a.window.decorView as ViewGroup
   val cover = FrameLayout(a).apply {
-    background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xFF2A2C38.toInt(), 0xFF0D0E12.toInt())); isClickable = true
+    background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xFF3A3E48.toInt(), 0xFF17181D.toInt(), 0xFF08090A.toInt())); isClickable = true
   }
+  fun ring(size: Int, color: Int, sweep: Float, speed: Float) {
+    val v = object : View(a) {
+      val paint = android.graphics.Paint(1).apply { style = android.graphics.Paint.Style.STROKE; strokeWidth = dp(3).toFloat(); strokeCap = android.graphics.Paint.Cap.ROUND; this.color = color }
+      override fun onDraw(c: android.graphics.Canvas) {
+        val m = paint.strokeWidth
+        c.drawArc(m, m, width - m, height - m, 0f, sweep, false, paint)
+        c.drawArc(m, m, width - m, height - m, 180f, sweep, false, paint)
+      }
+    }
+    cover.addView(v, FrameLayout.LayoutParams(cover.dp(size), cover.dp(size), Gravity.CENTER))
+    v.alpha = 0f; v.scaleX = 0.5f; v.scaleY = 0.5f
+    v.animate().alpha(1f).scaleX(1f).scaleY(1f).rotation(speed).setDuration(2000).start()
+  }
+  ring(232, 0xFFFFCC00.toInt(), 70f, 260f)
+  ring(264, 0x40FFFFFF, 110f, -200f)
   val logo = ImageView(a).apply { setImageResource(R.drawable.vp_mark) }
-  val name = TextView(a).apply { text = "Video Plugins\nدنیای پلاگین و ابزار تدوین"; setTextColor(Color.WHITE); textSize = 17f; gravity = Gravity.CENTER; setLineSpacing(0f, 1.4f); typeface = resources.getFont(R.font.vazir) }
-  cover.addView(logo, FrameLayout.LayoutParams(cover.dp(120), cover.dp(120), Gravity.CENTER))
-  cover.addView(name, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { bottomMargin = cover.dp(90) })
+  cover.addView(logo, FrameLayout.LayoutParams(cover.dp(150), cover.dp(150), Gravity.CENTER))
+  val name = TextView(a).apply { text = "VIDEO PLUGINS"; setTextColor(Color.WHITE); textSize = 22f; letterSpacing = 0.5f; gravity = Gravity.CENTER
+    typeface = android.graphics.Typeface.create("sans-serif-black", android.graphics.Typeface.ITALIC) }
+  cover.addView(name, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { bottomMargin = cover.dp(110) })
   root.addView(cover, ViewGroup.LayoutParams(-1, -1))
-  logo.scaleX = 0.3f; logo.scaleY = 0.3f; logo.alpha = 0f
-  logo.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(750).setInterpolator(OvershootInterpolator(1.8f)).start()
-  name.rise(450)
-  cover.postDelayed({ cover.animate().alpha(0f).setDuration(350).withEndAction { root.removeView(cover) }.start() }, 1700)
+  logo.scaleX = 0.2f; logo.scaleY = 0.2f; logo.alpha = 0f; logo.rotationY = -90f
+  logo.animate().scaleX(1f).scaleY(1f).alpha(1f).rotationY(0f).setDuration(900).setInterpolator(OvershootInterpolator(1.4f)).start()
+  name.alpha = 0f
+  name.animate().alpha(1f).setStartDelay(500).setDuration(600).start()
+  ValueAnimator.ofFloat(0.5f, 0.12f).apply { startDelay = 500; duration = 900; addUpdateListener { name.letterSpacing = it.animatedValue as Float }; start() }
+  cover.postDelayed({ cover.animate().alpha(0f).scaleX(1.15f).scaleY(1.15f).setDuration(420).withEndAction { root.removeView(cover) }.start() }, 2000)
+}
+
+// the old screen stays on top while a growing circle uncovers the new theme
+object Reveal {
+  var shot: android.graphics.Bitmap? = null
+  var scrollY = 0
+  private var x = 0f
+  private var y = 0f
+
+  fun take(v: View, cx: Float, cy: Float, position: Int) {
+    val b = android.graphics.Bitmap.createBitmap(v.width, v.height, android.graphics.Bitmap.Config.ARGB_8888)
+    v.draw(android.graphics.Canvas(b))
+    shot = b; x = cx; y = cy; scrollY = position
+  }
+
+  fun play(a: Activity) {
+    val old = shot ?: return
+    shot = null
+    val root = a.window.decorView as ViewGroup
+    val path = android.graphics.Path()
+    var radius = 0f
+    val veil = object : View(a) {
+      override fun onDraw(c: android.graphics.Canvas) {
+        path.reset(); path.addCircle(x, y, radius, android.graphics.Path.Direction.CW)
+        c.save(); c.clipOutPath(path); c.drawBitmap(old, 0f, 0f, null); c.restore()
+      }
+    }
+    root.addView(veil, ViewGroup.LayoutParams(-1, -1))
+    val far = Math.hypot(old.width.toDouble(), old.height.toDouble()).toFloat()
+    ValueAnimator.ofFloat(0f, far).apply {
+      startDelay = 120; duration = 700
+      interpolator = android.view.animation.AccelerateDecelerateInterpolator()
+      addUpdateListener { radius = it.animatedValue as Float; veil.invalidate() }
+      addListener(object : android.animation.AnimatorListenerAdapter() { override fun onAnimationEnd(x: android.animation.Animator) { root.removeView(veil) } })
+      start()
+    }
+  }
 }
 
 // large rotating banner for the newest products; swipe or wait
