@@ -34,16 +34,13 @@ fun splash(a: Activity) {
   val cover = FrameLayout(a).apply {
     background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xFF2A2C38.toInt(), 0xFF0D0E12.toInt())); isClickable = true
   }
-  val glow = View(a).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; gradientType = GradientDrawable.RADIAL_GRADIENT; gradientRadius = cover.dp(130).toFloat(); colors = intArrayOf(0x66FFCC00, 0x00FFCC00) } }
   val logo = ImageView(a).apply { setImageResource(R.drawable.vp_mark) }
   val name = TextView(a).apply { text = "Video Plugins\nدنیای پلاگین و ابزار تدوین"; setTextColor(Color.WHITE); textSize = 17f; gravity = Gravity.CENTER; setLineSpacing(0f, 1.4f); typeface = resources.getFont(R.font.vazir) }
-  cover.addView(glow, FrameLayout.LayoutParams(cover.dp(280), cover.dp(280), Gravity.CENTER))
   cover.addView(logo, FrameLayout.LayoutParams(cover.dp(120), cover.dp(120), Gravity.CENTER))
   cover.addView(name, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { bottomMargin = cover.dp(90) })
   root.addView(cover, ViewGroup.LayoutParams(-1, -1))
   logo.scaleX = 0.3f; logo.scaleY = 0.3f; logo.alpha = 0f
   logo.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(750).setInterpolator(OvershootInterpolator(1.8f)).start()
-  glow.alpha = 0f; glow.animate().alpha(1f).setStartDelay(300).setDuration(700).start()
   name.rise(450)
   cover.postDelayed({ cover.animate().alpha(0f).setDuration(350).withEndAction { root.removeView(cover) }.start() }, 1700)
 }
