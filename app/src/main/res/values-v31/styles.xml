@@ -1,1 +1,0 @@
-<resources><style name="App" parent="android:Theme.Material.Light.NoActionBar"><item name="android:windowBackground">#F1F2F5</item><item name="android:colorAccent">#E0A800</item><item name="android:windowSplashScreenBackground">#F2F7F5</item><item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_fg_dark</item></style></resources>
