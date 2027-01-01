@@ -62,17 +62,17 @@ class MainActivity : Activity() {
     val title = TextView(this).apply {
       brand = this; text = prefs.getString("brand", "VIDEO  PLUGINS"); textSize = 17f; letterSpacing = 0.08f; setTextColor(0xFF1B1C22.toInt()); typeface = Typeface.create("sans-serif-black", Typeface.ITALIC)
       background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(0xFFFFE259.toInt(), 0xFFFFB800.toInt())).apply { cornerRadius = dp(18).toFloat() }
-      setPadding(dp(16), dp(8), dp(18), dp(9)); elevation = dp(3).toFloat(); setOnClickListener { web(SITE) }; pressable()
+      setPadding(dp(16), dp(8), dp(18), dp(9)); elevation = dp(1).toFloat(); setOnClickListener { web(SITE) }; pressable()
     }
     val cog = ImageView(this).apply {
-      setImageResource(R.drawable.ic_cog); setColorFilter(ink); setPadding(dp(8), dp(8), dp(8), dp(8)); background = round(card1, 20); elevation = dp(3).toFloat()
+      setImageResource(R.drawable.ic_cog); setColorFilter(ink); setPadding(dp(8), dp(8), dp(8), dp(8)); background = round(card1, 20); elevation = dp(1).toFloat()
       contentDescription = "تنظیمات"; setOnClickListener { settings() }; pressable()
     }
     cog.postDelayed(object : Runnable {
       override fun run() {
         if (!cog.isAttachedToWindow) return
         cog.animate().rotationBy(360f).setDuration(1100).setInterpolator(android.view.animation.AccelerateDecelerateInterpolator()).start()
-        cog.postDelayed(this, 7000)
+        cog.postDelayed(this, 60000)
       }
     }, 2500)
     top.addView(LinearLayout(this).apply {
@@ -199,18 +199,18 @@ class MainActivity : Activity() {
       pill.layoutParams = pill.layoutParams.apply { width = item.width }
       pill.animate().cancel()
       if (!placed) { pill.translationX = x; pill.scaleX = 0.4f; pill.scaleY = 0.4f; placed = true
-        pill.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(320).setInterpolator(android.view.animation.OvershootInterpolator(2f)).start()
+        pill.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(320).setInterpolator(android.view.animation.OvershootInterpolator(1.1f)).start()
       } else if (moved) {
         pill.alpha = 1f
-        pill.animate().translationX(x).setDuration(420).setInterpolator(android.view.animation.OvershootInterpolator(1.1f)).start()
-        // stretch while travelling, then settle like a drop
+        pill.animate().translationX(x).setDuration(420).setInterpolator(android.view.animation.OvershootInterpolator(0.6f)).start()
+        // a gentle stretch while travelling, then settle like a drop
         android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
           duration = 420
-          addUpdateListener { val k = Math.sin(Math.PI * (it.animatedValue as Float)).toFloat(); pill.scaleX = 1f + 0.35f * k; pill.scaleY = 1f - 0.22f * k }
+          addUpdateListener { val k = Math.sin(Math.PI * (it.animatedValue as Float)).toFloat(); pill.scaleX = 1f + 0.12f * k; pill.scaleY = 1f - 0.08f * k }
           start()
         }
-        image.translationY = dp(9).toFloat()
-        image.animate().translationY(0f).setDuration(460).setInterpolator(android.view.animation.OvershootInterpolator(4f)).start()
+        image.translationY = dp(4).toFloat()
+        image.animate().translationY(0f).setDuration(380).setInterpolator(android.view.animation.OvershootInterpolator(1.5f)).start()
       } else pill.translationX = x
     }, 60)
   }
@@ -300,10 +300,24 @@ class MainActivity : Activity() {
     if (more != null) { addView(text("مشاهده همه", 11f, ink).apply { background = round(card1, 14); setPadding(dp(12), dp(4), dp(12), dp(4)) }); setOnClickListener { more() } }
   })
 
+  // a horizontal strip that always rests on its RTL start (the first items), and doesn't fight the page's own vertical scroll
+  private fun hscroll(line: LinearLayout): HorizontalScrollView = HorizontalScrollView(this).apply {
+    isHorizontalScrollBarEnabled = false; layoutDirection = View.LAYOUT_DIRECTION_RTL; overScrollMode = View.OVER_SCROLL_NEVER
+    addView(line)
+    setOnTouchListener { v, e ->
+      when (e.action) { android.view.MotionEvent.ACTION_DOWN -> parent?.requestDisallowInterceptTouchEvent(true)
+        android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> parent?.requestDisallowInterceptTouchEvent(false) }
+      v.onTouchEvent(e)
+    }
+    viewTreeObserver.addOnGlobalLayoutListener(object : android.view.ViewTreeObserver.OnGlobalLayoutListener {
+      override fun onGlobalLayout() { if (width > 0 && line.width > width) { scrollTo(line.width - width, 0); viewTreeObserver.removeOnGlobalLayoutListener(this) } }
+    })
+  }
+
   private fun strip(views: List<View>) {
-    val line = LinearLayout(this).apply { setPadding(dp(11), dp(3), dp(11), dp(6)); clipToPadding = false }
-    views.forEach { line.addView(it, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(5); marginEnd = dp(5) }) }
-    body.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; layoutDirection = View.LAYOUT_DIRECTION_RTL; addView(line) })
+    val line = LinearLayout(this).apply { setPadding(dp(9), dp(3), dp(9), dp(6)); clipToPadding = false }
+    views.forEach { line.addView(it, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(4); marginEnd = dp(4) }) }
+    body.addView(hscroll(line))
   }
 
   private val sorts = listOf("new" to "جدیدترین", "old" to "قدیمی ترین", "views" to "پربازدیدترین", "comments" to "بیشترین نظر", "random" to "رندوم")
@@ -355,10 +369,11 @@ class MainActivity : Activity() {
         LinearLayout(this).apply {
           orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
           addView(FrameLayout(context).apply {
-            background = round(card1, 22); elevation = dp(2).toFloat(); setPadding(dp(15), dp(15), dp(15), dp(15))
-            addView(icon(r, 32))
-          }, LinearLayout.LayoutParams(dp(64), dp(64)))
-          addView(text(r.getString("name"), 10.5f, ink).apply { gravity = Gravity.CENTER; maxLines = 1; setPadding(0, dp(5), 0, 0) }, LinearLayout.LayoutParams(dp(72), -2))
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(card1); setStroke(dp(1), 0x1A000000) }
+            elevation = dp(1).toFloat(); setPadding(dp(13), dp(13), dp(13), dp(13))
+            addView(icon(r, 30))
+          }, LinearLayout.LayoutParams(dp(60), dp(60)))
+          addView(text(r.getString("name"), 10.5f, ink).apply { gravity = Gravity.CENTER; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(0, dp(5), 0, 0) }, LinearLayout.LayoutParams(dp(68), -2))
           setOnClickListener { list(r.getString("name"), "&cat=" + r.getString("slug")) }; pressable()
         }
       })
@@ -412,7 +427,7 @@ class MainActivity : Activity() {
     }, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(12), dp(34), dp(12), dp(10)) })
     fill(r.getJSONArray("items"))
     if (slug.isEmpty()) body.addView(showcase, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(14), 0, dp(14), 0) })
-    else body.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; layoutDirection = View.LAYOUT_DIRECTION_RTL; addView(line) })
+    else body.addView(hscroll(line))
   }
 
   private fun moreButton(run: () -> Unit) = LinearLayout(this).apply {
@@ -484,7 +499,7 @@ class MainActivity : Activity() {
         FrameLayout.LayoutParams(dp(54), dp(54), Gravity.TOP or Gravity.START).apply { setMargins(dp(14), dp(14), dp(14), 0) })
       addView(LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
-        addView(text(r.getString("name"), if (wide) 19f else 14.5f, Color.WHITE).apply { setTypeface(font, Typeface.BOLD); setSingleLine(); setPaddingRelative(0, 0, dp(3), 0) })
+        addView(text(r.getString("name"), if (wide) 19f else 14.5f, Color.WHITE).apply { setTypeface(font, Typeface.BOLD); setSingleLine(); ellipsize = android.text.TextUtils.TruncateAt.END; setPaddingRelative(0, 0, dp(3), 0) })
         addView(text(fa(r.optInt("count").toString()) + " مطلب", 10.5f, 0xDDFFFFFF.toInt()).apply { background = round(0x33000000, 12); setPadding(dp(9), dp(2), dp(9), dp(2)) }, LinearLayout.LayoutParams(-2, -2))
       }, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START).apply { setMargins(dp(16), 0, dp(16), dp(14)) })
       setOnClickListener { list(r.getString("name"), "&cat=" + r.getString("slug")) }; pressable(); rise(n * 45L)
@@ -521,7 +536,7 @@ class MainActivity : Activity() {
   }
 
   private fun news(filter: String = "") {
-    inList = false; select(2); scroll.scrollTo(0, 0); showBadge(0)
+    inList = false; select(2); body.removeAllViews(); scroll.scrollTo(0, 0); showBadge(0)
     val seen = prefs.getLong("seen", 0)
     load("news", "news") { json ->
       val everything = events(json)
@@ -756,7 +771,7 @@ class MainActivity : Activity() {
     page.addView(bars, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply { setMargins(dp(10), dp(14), dp(10), 0) })
     val age = text("", 11f, Color.WHITE).apply { background = round(0x66000000, 14); setPadding(dp(12), dp(5), dp(12), dp(5)) }
     page.addView(age, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { setMargins(dp(12), dp(30), 0, 0) })
-    val open = text("مشاهده", 14f, 0xFF1B1C22.toInt()).apply { gravity = Gravity.CENTER; background = round(0xFFFFCC00.toInt(), 28); setPadding(dp(46), dp(13), dp(46), dp(13)) }
+    val open = text("مشاهده لینک مطلب", 14f, 0xFF1B1C22.toInt()).apply { gravity = Gravity.CENTER; background = round(0xFFFFCC00.toInt(), 28); setPadding(dp(46), dp(13), dp(46), dp(13)) }
     page.addView(open, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(44) })
     val close = text("بستن", 12f, Color.WHITE).apply { background = round(0x66000000, 16); setPadding(dp(14), dp(6), dp(14), dp(6)); setOnClickListener { d.dismiss() } }
     page.addView(close, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply { setMargins(0, dp(30), dp(12), 0) })
