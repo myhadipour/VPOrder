@@ -80,7 +80,7 @@ object Events {
       val e = a.getJSONObject(i); val id = e.getLong("id")
       top = maxOf(top, id)
       if (last < 0 || id <= last) continue       // first run stays quiet
-      val open = PendingIntent.getActivity(c, e.getInt("post"), Intent(c, MainActivity::class.java).putExtra("post", e.getInt("post")).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra("event", id / 1000), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+      val open = PendingIntent.getActivity(c, e.getInt("post"), Intent(c, WebActivity::class.java).putExtra("url", e.getString("url")).putExtra("event", id / 1000), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
       val picture = try {
         val raw = Net.bytes(e.getString("image"))
         BitmapFactory.decodeByteArray(raw, 0, raw.size)
@@ -95,7 +95,27 @@ object Events {
       } catch (x: SecurityException) { }
     }
     p.edit().putLong("last", top).apply()
+    stories(c, nm)
   }
+  // one notification for a story that was not announced yet
+  private fun stories(c: Context, nm: NotificationManager) {
+    val a = try { JSONArray(Net.api("stories&_=" + System.currentTimeMillis())) } catch (e: Exception) { return }
+    val p = c.getSharedPreferences("events", 0)
+    val last = p.getLong("story", -1)
+    val all = (0 until a.length()).map { a.getJSONObject(it) }
+    val newest = all.maxByOrNull { it.getLong("id") }
+    val id = newest?.getLong("id") ?: 0L
+    p.edit().putLong("story", maxOf(id, last, 0L)).apply()
+    if (newest == null || last < 0 || id <= last) return
+    if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel("story", "استوری", NotificationManager.IMPORTANCE_HIGH))
+    val picture = try { val raw = Net.bytes(newest.getString("image")); BitmapFactory.decodeByteArray(raw, 0, raw.size, BitmapFactory.Options().apply { inSampleSize = 2 }) } catch (e: Exception) { null }
+    val open = PendingIntent.getActivity(c, 7, Intent(c, MainActivity::class.java).putExtra("story", true).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    val n = NotificationCompat.Builder(c, "story").setSmallIcon(R.drawable.ic_stat_vp).setColor(0xFFFFCC00.toInt())
+      .setContentTitle("استوری جدید Video Plugins").setContentText("برای دیدن بزن").setContentIntent(open).setAutoCancel(true)
+    if (picture != null) n.setLargeIcon(picture).setStyle(NotificationCompat.BigPictureStyle().bigPicture(picture))
+    try { nm.notify(-7, n.build()); if (nm.areNotificationsEnabled()) Track.send(c, "story_got", id) } catch (e: SecurityException) { }
+  }
+
   fun schedule(c: Context) { Alarm.set(c); work(c) }
   private fun work(c: Context) = WorkManager.getInstance(c).enqueueUniquePeriodicWork("events", ExistingPeriodicWorkPolicy.KEEP,
     PeriodicWorkRequestBuilder<EventWorker>(15, TimeUnit.MINUTES).setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build())

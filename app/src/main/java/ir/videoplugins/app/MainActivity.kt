@@ -19,30 +19,30 @@ import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
   val io = Executors.newFixedThreadPool(4)
-  val images = object : LruCache<String, android.graphics.Bitmap>(24 * 1024 * 1024) { override fun sizeOf(k: String, v: android.graphics.Bitmap) = v.byteCount }
-  val font: Typeface by lazy { resources.getFont(R.font.vazir) }
+  private val images = object : LruCache<String, android.graphics.Bitmap>(24 * 1024 * 1024) { override fun sizeOf(k: String, v: android.graphics.Bitmap) = v.byteCount }
+  private val font: Typeface by lazy { resources.getFont(R.font.vazir) }
   lateinit var body: LinearLayout
   lateinit var scroll: ScrollView
   var inList = false
   var request = 0
 
-  fun web(url: String) = startActivity(Intent(this, WebActivity::class.java).putExtra("url", url))
+  private fun web(url: String) = startActivity(Intent(this, WebActivity::class.java).putExtra("url", url))
   fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
-  lateinit var refresh: androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+  private lateinit var refresh: androidx.swiperefreshlayout.widget.SwipeRefreshLayout
   fun round(color: Int, r: Int) = GradientDrawable().apply { setColor(color); cornerRadius = dp(r).toFloat(); if (color == card1) setStroke(dp(1), if (dark) 0xFF35363E.toInt() else 0xFFD6E7DE.toInt()) }
   fun text(t: String, size: Float, color: Int = 0xFF1C1C1E.toInt()) = TextView(this).apply { text = t.replace('\u200c', ' '); textSize = size * prefs.getFloat("scale", 1.14f); setTextColor(color); typeface = font; textDirection = View.TEXT_DIRECTION_RTL }
 
-  val prefs get() = getSharedPreferences("prefs", 0)
-  val dark get() = when (prefs.getInt("theme", if (remote("theme", 0) == 1) 1 else 2)) { 1 -> false; 2 -> true; else -> resources.configuration.uiMode and 48 == 32 }
-  val accents = listOf(0xFFFFCC00, 0xFF34D399, 0xFF5AB0FF, 0xFFFF9F43, 0xFFFF7AA2).map { it.toInt() }
+  private val prefs get() = getSharedPreferences("prefs", 0)
+  private val dark get() = when (prefs.getInt("theme", 0)) { 1 -> false; 2 -> true; else -> resources.configuration.uiMode and 48 == 32 }
+  private val accents = listOf(0xFFFFCC00, 0xFF34D399, 0xFF5AB0FF, 0xFFFF9F43, 0xFFFF7AA2).map { it.toInt() }
   val gold get() = accents[prefs.getInt("accent", 0)]
-  val green get() = if (dark) 0xFF48484A.toInt() else 0xFF1C1C1E.toInt()
-  val navy get() = if (dark) 0xFF3A3E48.toInt() else 0xFFD9F2E6.toInt()
+  private val green get() = if (dark) 0xFF48484A.toInt() else 0xFF1C1C1E.toInt()
+  private val navy get() = if (dark) 0xFF3A3E48.toInt() else 0xFFCFEFDF.toInt()
   val ink get() = if (dark) 0xFFF2F2F7.toInt() else 0xFF1C1C1E.toInt()
-  val page get() = if (dark) 0xFF121316.toInt() else 0xFFF2F2F7.toInt()
-  val card1 get() = if (dark) 0xFF202126.toInt() else 0xFFFFFFFF.toInt()
-  var tab = 0
-  val tabs = mutableListOf<Pair<ImageView, TextView>>()
+  private val page get() = if (dark) 0xFF121316.toInt() else 0xFFF2F2F7.toInt()
+  private val card1 get() = if (dark) 0xFF202126.toInt() else 0xFFFFFFFF.toInt()
+  private var tab = 0
+  private val tabs = mutableListOf<Pair<ImageView, TextView>>()
   val screenW get() = resources.displayMetrics.widthPixels
 
   override fun attachBaseContext(base: android.content.Context) {
@@ -51,17 +51,34 @@ class MainActivity : Activity() {
     super.attachBaseContext(base.createConfigurationContext(config))
   }
 
-  fun build() {
+  private fun build() {
+    kept = null
     window.navigationBarColor = card1
     val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(page); layoutDirection = View.LAYOUT_DIRECTION_RTL; fitsSystemWindows = true }
     window.statusBarColor = navy
     window.decorView.systemUiVisibility = if (dark) 0 else View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
     val top = FrameLayout(this).apply { setPadding(dp(16), dp(7), dp(16), dp(8))
       background = GradientDrawable().apply { setColor(Color.TRANSPARENT); val c = dp(18).toFloat(); cornerRadii = floatArrayOf(0f, 0f, 0f, 0f, c, c, c, c) } }
-    top.addView(TextView(this).apply {
+    val title = TextView(this).apply {
       brand = this; text = prefs.getString("brand", "VIDEO  PLUGINS"); textSize = 17f; letterSpacing = 0.08f; setTextColor(0xFF1B1C22.toInt()); typeface = Typeface.create("sans-serif-black", Typeface.ITALIC)
       background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(0xFFFFE259.toInt(), 0xFFFFB800.toInt())).apply { cornerRadius = dp(18).toFloat() }
-      setPadding(dp(22), dp(8), dp(24), dp(9)); elevation = dp(3).toFloat(); setOnClickListener { web(SITE) }; pressable()
+      setPadding(dp(16), dp(8), dp(18), dp(9)); elevation = dp(3).toFloat(); setOnClickListener { web(SITE) }; pressable()
+    }
+    val cog = ImageView(this).apply {
+      setImageResource(R.drawable.ic_cog); setColorFilter(ink); setPadding(dp(8), dp(8), dp(8), dp(8)); background = round(card1, 20); elevation = dp(3).toFloat()
+      contentDescription = "تنظیمات"; setOnClickListener { settings() }; pressable()
+    }
+    cog.postDelayed(object : Runnable {
+      override fun run() {
+        if (!cog.isAttachedToWindow) return
+        cog.animate().rotationBy(360f).setDuration(1100).setInterpolator(android.view.animation.AccelerateDecelerateInterpolator()).start()
+        cog.postDelayed(this, 7000)
+      }
+    }, 2500)
+    top.addView(LinearLayout(this).apply {
+      gravity = Gravity.CENTER_VERTICAL; clipChildren = false; clipToPadding = false
+      addView(cog, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(8) })
+      addView(title)
     }, FrameLayout.LayoutParams(-2, -2, Gravity.END or Gravity.CENTER_VERTICAL))
     top.addView(ImageView(this).apply {
       setImageResource(R.drawable.vp_mark); setPadding(dp(9), dp(9), dp(9), dp(9)); elevation = dp(3).toFloat()
@@ -76,7 +93,7 @@ class MainActivity : Activity() {
       }
     }
     top.addView(ring, FrameLayout.LayoutParams(dp(58), dp(58), Gravity.START or Gravity.CENTER_VERTICAL))
-    invite = text("استوری جدید، بزن", 10f, 0xFF1B1C22.toInt()).apply { background = round(0xFFFFFFFF.toInt(), 14); setPadding(dp(10), dp(4), dp(10), dp(4)); elevation = dp(3).toFloat(); setOnClickListener { openStories() } }
+    invite = text("استوری", 10f, 0xFF1B1C22.toInt()).apply { background = round(0xFFFFFFFF.toInt(), 14); setPadding(dp(10), dp(4), dp(10), dp(4)); elevation = dp(3).toFloat(); setOnClickListener { openStories() } }
     top.addView(invite, FrameLayout.LayoutParams(-2, -2, Gravity.START or Gravity.CENTER_VERTICAL).apply { marginStart = dp(66) })
     ring.animate().cancel()
     android.animation.ObjectAnimator.ofFloat(ring, "rotation", 0f, 360f).apply { duration = 2600; repeatCount = -1; interpolator = android.view.animation.LinearInterpolator(); start() }
@@ -86,7 +103,7 @@ class MainActivity : Activity() {
     scroll = ScrollView(this).apply { addView(body) }
     refresh = androidx.swiperefreshlayout.widget.SwipeRefreshLayout(this).apply {
       setColorSchemeColors(0xFFE0A800.toInt()); addView(scroll)
-      setOnRefreshListener { home(); postDelayed({ isRefreshing = false }, 1200) }
+      setOnRefreshListener { forgetHome(); home(); postDelayed({ isRefreshing = false }, 1200) }
       setOnChildScrollUpCallback { _, _ -> tab != 0 || inList || scroll.scrollY > 0 }
     }
     val content = FrameLayout(this)
@@ -95,9 +112,9 @@ class MainActivity : Activity() {
     root.addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
     scroll.setPadding(0, dp(74), 0, dp(124))
     refresh.setProgressViewOffset(false, dp(30), dp(96))
-    val nav = LinearLayout(this).apply { background = round(card1, 36); elevation = dp(12).toFloat(); setPadding(dp(6), dp(6), dp(6), dp(6)) }
-    tabs.clear()
-    listOf(R.drawable.n_home to "خانه", R.drawable.n_grid to "دسته ها", R.drawable.n_bell to "تازه ها", R.drawable.n_gear to "تنظیمات", R.drawable.n_user to "حساب").forEachIndexed { i, (res, name) ->
+    val nav = LinearLayout(this).apply { setPadding(dp(7), dp(7), dp(7), dp(7)) }
+    tabs.clear(); placed = false
+    listOf(R.drawable.n_home to "خانه", R.drawable.n_grid to "دسته ها", R.drawable.n_bell to "تازه ها").forEachIndexed { i, (res, name) ->
       val image = ImageView(this).apply { setImageResource(res) }
       val label = text(name, 11.5f).apply { gravity = Gravity.CENTER }
       tabs.add(image to label)
@@ -111,7 +128,7 @@ class MainActivity : Activity() {
       nav.addView(LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
         addView(holder, LinearLayout.LayoutParams(dp(54), dp(32))); addView(label)
-        setOnClickListener { when (i) { 0 -> home(); 1 -> categories(); 2 -> news(); 3 -> settings(); else -> accountScreen() } }
+        setOnClickListener { when (i) { 0 -> home(); 1 -> categories(); 2 -> news(); else -> settings() } }
       }, LinearLayout.LayoutParams(0, dp(58), 1f))
     }
     val fade = fadeView(root, false)
@@ -119,7 +136,18 @@ class MainActivity : Activity() {
     val topFade = fadeView(root, true)
     content.addView(topFade, FrameLayout.LayoutParams(-1, dp(92), Gravity.TOP))
     content.addView(top, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
-    content.addView(nav, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { setMargins(dp(16), 0, dp(16), dp(10)) })
+    // a dark dock with a golden drop that glides to the chosen tab
+    val dock = FrameLayout(this).apply {
+      background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xFF30323D.toInt(), 0xFF14151B.toInt())).apply { cornerRadius = dp(38).toFloat(); setStroke(dp(1), 0x55FFCC00) }
+      elevation = dp(16).toFloat(); clipToOutline = true
+    }
+    pill = View(this).apply {
+      background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xFFFFE985.toInt(), 0xFFFFCC00.toInt(), 0xFFFF9F1A.toInt())).apply { cornerRadius = dp(30).toFloat() }
+      alpha = 0f
+    }
+    dock.addView(pill, FrameLayout.LayoutParams(0, dp(58), Gravity.LEFT or Gravity.CENTER_VERTICAL))
+    dock.addView(nav, FrameLayout.LayoutParams(-1, -2))
+    content.addView(dock, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { setMargins(dp(20), 0, dp(20), dp(12)) })
     root.background = backdrop()
     setContentView(root)
   }
@@ -127,68 +155,90 @@ class MainActivity : Activity() {
   override fun onCreate(b: Bundle?) {
     super.onCreate(b)
     build()
-    setup(); openFrom(intent)
+    window.decorView.viewTreeObserver.apply { addOnScrollChangedListener { check() }; addOnGlobalLayoutListener { check() } }
+    setup(); storyFrom(intent)
     Events.schedule(this); Track.alive(this)
     if (b == null) { splash(this, dark); window.decorView.postDelayed({ home() }, 300) } else home()
   }
 
   // charcoal to black, with a soft light from the top and a fine diagonal weave
-  fun backdrop(): android.graphics.drawable.Drawable {
-    if (!dark) return GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xFFD9F2E6.toInt(), 0xFFF5F8FA.toInt(), 0xFFE6EEF7.toInt()))
-    val base = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xFF3A3E48.toInt(), 0xFF262930.toInt(), 0xFF1C1E23.toInt()))
+  private fun backdrop(): android.graphics.drawable.Drawable {
+    val day = !dark
+    val base = GradientDrawable(GradientDrawable.Orientation.TL_BR, if (day) intArrayOf(0xFFCFEFDF.toInt(), 0xFFF7FAF9.toInt(), 0xFFFFF1C2.toInt()) else intArrayOf(0xFF3A3E48.toInt(), 0xFF262930.toInt(), 0xFF1C1E23.toInt()))
     val light = GradientDrawable().apply {
       gradientType = GradientDrawable.RADIAL_GRADIENT; gradientRadius = screenW * 0.9f; setGradientCenter(0.85f, 0.05f)
-      colors = intArrayOf(0x30FFFFFF, 0x00FFFFFF)
+      colors = if (day) intArrayOf(0xCCFFFFFF.toInt(), 0x00FFFFFF) else intArrayOf(0x30FFFFFF, 0x00FFFFFF)
     }
     val n = dp(14)
     val tile = android.graphics.Bitmap.createBitmap(n, n, android.graphics.Bitmap.Config.ARGB_8888)
-    android.graphics.Canvas(tile).drawLine(0f, n.toFloat(), n.toFloat(), 0f, android.graphics.Paint().apply { color = 0x0DFFFFFF; strokeWidth = dp(1).toFloat(); isAntiAlias = true })
+    android.graphics.Canvas(tile).drawLine(0f, n.toFloat(), n.toFloat(), 0f, android.graphics.Paint().apply { color = if (day) 0x170A7D55 else 0x0DFFFFFF; strokeWidth = dp(1).toFloat(); isAntiAlias = true })
     val weave = android.graphics.drawable.BitmapDrawable(resources, tile).apply { setTileModeXY(android.graphics.Shader.TileMode.REPEAT, android.graphics.Shader.TileMode.REPEAT) }
     return android.graphics.drawable.LayerDrawable(arrayOf(base, light, weave))
   }
 
-  fun select(i: Int) {
+  private lateinit var pill: View
+  private var placed = false
+
+  private fun select(i: Int) {
+    val moved = tab != i
     tab = i
     tabs.forEachIndexed { n, (image, label) ->
-      val color = if (n != i) 0xFF8E8E93.toInt() else if (dark) 0xFF34D399.toInt() else 0xFF0A7D55.toInt()
+      val on = n == i
+      val color = if (on) 0xFF17181D.toInt() else 0xFFB9BCC8.toInt()
       image.setColorFilter(color); label.setTextColor(color)
-      (image.parent.parent as View).background = if (n == i) round(if (dark) 0xFF1F4A3A.toInt() else 0xFFE2F4EB.toInt(), 30) else null
+      label.setTypeface(font, if (on) Typeface.BOLD else Typeface.NORMAL)
+      image.animate().scaleX(if (on) 1.12f else 1f).scaleY(if (on) 1.12f else 1f).setDuration(220).start()
     }
-  }
-
-  override fun onNewIntent(i: Intent) { super.onNewIntent(i); openFrom(i) }
-  override fun onActivityResult(code: Int, result: Int, data: Intent?) {
-    super.onActivityResult(code, result, data)
-    if (code == 7) { if (result == RESULT_OK) saveCart(JSONArray()); purchases() }
-  }
-  fun openFrom(i: Intent) {
-    val post = i.getIntExtra("post", 0); if (post == 0) return
-    i.removeExtra("post"); val event = i.getLongExtra("event", 0); if (event > 0) Track.send(this, "opened", event)
-    window.decorView.postDelayed({ product(post) }, 400)
+    val chosen = tabs.getOrNull(i)
+    if (chosen == null) { pill.animate().alpha(0f).scaleX(0.4f).scaleY(0.4f).setDuration(220).start(); placed = false; return }
+    val image = chosen.first
+    pill.postDelayed({
+      val item = image.parent.parent as View
+      val bar = item.parent as View
+      val x = (bar.left + item.left).toFloat()
+      pill.layoutParams = pill.layoutParams.apply { width = item.width }
+      pill.animate().cancel()
+      if (!placed) { pill.translationX = x; pill.scaleX = 0.4f; pill.scaleY = 0.4f; placed = true
+        pill.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(320).setInterpolator(android.view.animation.OvershootInterpolator(2f)).start()
+      } else if (moved) {
+        pill.alpha = 1f
+        pill.animate().translationX(x).setDuration(420).setInterpolator(android.view.animation.OvershootInterpolator(1.1f)).start()
+        // stretch while travelling, then settle like a drop
+        android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+          duration = 420
+          addUpdateListener { val k = Math.sin(Math.PI * (it.animatedValue as Float)).toFloat(); pill.scaleX = 1f + 0.35f * k; pill.scaleY = 1f - 0.22f * k }
+          start()
+        }
+        image.translationY = dp(9).toFloat()
+        image.animate().translationY(0f).setDuration(460).setInterpolator(android.view.animation.OvershootInterpolator(4f)).start()
+      } else pill.translationX = x
+    }, 60)
   }
 
   override fun onResume() { super.onResume(); countUnseen(); loadStories(); io.execute { try { Events.check(this) } catch (e: Exception) { } } }
   override fun onBackPressed() { if (inList || tab != 0) home() else super.onBackPressed() }
 
-  fun load(path: String, cacheKey: String?, show: (String) -> Unit) {
+  private fun load(path: String, cacheKey: String?, show: (String) -> Unit) {
     val mine = ++request
     val pref = getSharedPreferences("cache", 0)
     body.removeAllViews()
     val cached = cacheKey?.let { pref.getString(it, null) }
     if (cached != null) try { show(cached) } catch (e: Exception) { }
-    else repeat(3) {
+    if (cached != null && System.currentTimeMillis() - pref.getLong("time_$cacheKey", 0) < fresh30 && cacheKey == "feed") return
+    if (cached == null) repeat(3) {
       val box = View(this).apply { background = round(card1, 20) }
       body.addView(box, LinearLayout.LayoutParams(-1, (screenW - dp(28)) * 512 / 1280).apply { setMargins(dp(14), dp(14), dp(14), 0) }); pulse(box)
     }
     io.execute {
       try {
         val fresh = Net.api(path)
-        runOnUiThread { if (mine == request && fresh != cached) try { body.removeAllViews(); show(fresh); cacheKey?.let { pref.edit().putString(it, fresh).apply() } } catch (e: Exception) { failed() } }
+        cacheKey?.let { pref.edit().putLong("time_$it", System.currentTimeMillis()).apply() }
+        runOnUiThread { if (mine == request && fresh.replace(Regex("\"views\":\\d+"), "") != cached?.replace(Regex("\"views\":\\d+"), "")) try { body.removeAllViews(); show(fresh); cacheKey?.let { pref.edit().putString(it, fresh).apply() } } catch (e: Exception) { failed() } }
       } catch (e: Exception) { runOnUiThread { if (mine == request && cached == null) failed() } }
     }
   }
 
-  fun failed() {
+  private fun failed() {
     body.removeAllViews()
     body.addView(text("اتصال برقرار نشد. برای تلاش دوباره بزن.", 13f).apply { gravity = Gravity.CENTER; setPadding(0, dp(60), 0, dp(60)); setOnClickListener { home() } })
   }
@@ -203,27 +253,27 @@ class MainActivity : Activity() {
     val badge = o.optString("badge")
     if (badge == "1" || badge == "2") addView(text(if (badge == "1") "جدید" else "آپدیت", 10f, Color.WHITE).apply { background = round(if (badge == "1") 0xFF17A34A.toInt() else 0xFFEA7A1E.toInt(), 10); setPadding(dp(9), dp(2), dp(9), dp(2)) },
       FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { setMargins(dp(8), dp(8), dp(8), 0) })
-    image(pic, o.optString("image"))
+    later(pic, o.optString("image"))
   }
 
-  fun price(o: JSONObject): String {
+  private fun price(o: JSONObject): String {
     val p = o.optString("price").toDoubleOrNull() ?: return ""
     return if (p <= 0) "رایگان" else String.format("%,.0f تومان", p)
   }
 
-  fun fa(t: String) = t.map { if (it in '0'..'9') '۰' + (it - '0') else it }.joinToString("")
-  fun vector(res: Int, color: Int, size: Int) = ImageView(this).apply { setImageResource(res); setColorFilter(color); layoutParams = LinearLayout.LayoutParams(dp(size), dp(size)) }
-  fun meta(res: Int, t: String) = LinearLayout(this).apply {
+  private fun fa(t: String) = t.map { if (it in '0'..'9') '۰' + (it - '0') else it }.joinToString("")
+  private fun vector(res: Int, color: Int, size: Int) = ImageView(this).apply { setImageResource(res); setColorFilter(color); layoutParams = LinearLayout.LayoutParams(dp(size), dp(size)) }
+  private fun meta(res: Int, t: String) = LinearLayout(this).apply {
     gravity = Gravity.CENTER; background = round(page, 14); setPadding(dp(9), dp(4), dp(9), dp(4))
     addView(vector(res, 0xFF8A8D96.toInt(), 13)); addView(text(fa(t), 10f, 0xFF8A8D96.toInt()).apply { setPaddingRelative(dp(7), 0, 0, 0) })
   }
-  fun ago(ms: Long): String {
+  private fun ago(ms: Long): String {
     val m = (System.currentTimeMillis() - ms) / 60_000
     return fa(if (m < 1) "همین حالا" else if (m < 60) "$m دقیقه پیش" else if (m < 1440) "${m / 60} ساعت پیش" else "${m / 1440} روز پیش")
   }
-  fun chip(t: String, bg: Int, color: Int, size: Float = 10f) = text(t, size, color).apply { background = round(bg, 14); setPadding(dp(9), dp(3), dp(9), dp(3)) }
+  private fun chip(t: String, bg: Int, color: Int, size: Float = 10f) = text(t, size, color).apply { background = round(bg, 14); setPadding(dp(9), dp(3), dp(9), dp(3)) }
 
-  fun card(o: JSONObject, w: Int): View = LinearLayout(this).apply {
+  private fun card(o: JSONObject, w: Int): View = LinearLayout(this).apply {
     orientation = LinearLayout.VERTICAL; background = round(card1, 22); setPadding(dp(7), dp(7), dp(7), dp(10))
     val inner = w - dp(14)
     addView(FrameLayout(context).apply {
@@ -239,36 +289,36 @@ class MainActivity : Activity() {
         .forEach { addView(meta(it.first, it.second), LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(3); marginEnd = dp(3) }) }
     }, LinearLayout.LayoutParams(inner, -2).apply { topMargin = dp(8) })
     addView(text(o.getString("title"), 12.5f, ink).apply { setSingleLine(); gravity = Gravity.CENTER; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(inner, -2).apply { topMargin = dp(6) })
-    setOnClickListener { Track.send(context, "view", o.getLong("id")); product(o.getInt("id")) }
+    setOnClickListener { Track.send(context, "view", o.getLong("id")); web(o.getString("url")) }
     pressable()
   }
 
   fun header(title: String, more: (() -> Unit)? = null) = body.addView(LinearLayout(this).apply {
     gravity = Gravity.CENTER_VERTICAL; setPadding(dp(16), dp(18), dp(16), dp(8))
     addView(View(context).apply { background = round(gold, 3) }, LinearLayout.LayoutParams(dp(5), dp(18)).apply { marginEnd = dp(8) })
-    addView(text(title, 15.5f, ink).apply { paint.isFakeBoldText = true }, LinearLayout.LayoutParams(0, -2, 1f))
+    addView(text(title, 15.5f, ink).apply { setTypeface(font, Typeface.BOLD) }, LinearLayout.LayoutParams(0, -2, 1f))
     if (more != null) { addView(text("مشاهده همه", 11f, ink).apply { background = round(card1, 14); setPadding(dp(12), dp(4), dp(12), dp(4)) }); setOnClickListener { more() } }
   })
 
-  fun strip(views: List<View>) {
+  private fun strip(views: List<View>) {
     val line = LinearLayout(this).apply { setPadding(dp(11), dp(3), dp(11), dp(6)); clipToPadding = false }
     views.forEach { line.addView(it, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(5); marginEnd = dp(5) }) }
     body.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; layoutDirection = View.LAYOUT_DIRECTION_RTL; addView(line) })
   }
 
-  val sorts = listOf("new" to "جدیدترین", "old" to "قدیمی ترین", "views" to "پربازدیدترین", "comments" to "بیشترین نظر", "random" to "رندوم")
-  var rows = JSONArray()
+  private val sorts = listOf("new" to "جدیدترین", "old" to "قدیمی ترین", "views" to "پربازدیدترین", "comments" to "بیشترین نظر", "random" to "رندوم")
+  private var rows = JSONArray()
 
   // the site's rows, in the user's own order
-  fun ordered(): List<JSONObject> {
+  private fun ordered(): List<JSONObject> {
     if (rows.length() == 0) try { rows = JSONObject(getSharedPreferences("cache", 0).getString("feed", "{}")!!).getJSONArray("rows") } catch (e: Exception) { }
     val all = (0 until rows.length()).map { rows.getJSONObject(it) }.filter { it.getString("slug").isNotEmpty() }
     val order = prefs.getString("order", "")!!.split(",")
     return all.sortedBy { val i = order.indexOf(it.getString("slug")); if (i < 0) 999 else i }
   }
-  fun hidden(slug: String) = prefs.getBoolean("hide_$slug", false)
+  private fun hidden(slug: String) = prefs.getBoolean("hide_$slug", false)
 
-  fun icon(r: JSONObject, size: Int): View {
+  private fun icon(r: JSONObject, size: Int): View {
     val url = r.optString("icon")
     val v: View = if (url.isEmpty()) text(r.getString("name").take(1), 15f, green).apply { gravity = Gravity.CENTER }
     else ImageView(this).also { image(it, url) }
@@ -276,8 +326,22 @@ class MainActivity : Activity() {
     return v
   }
 
-  fun home() {
+  private var kept: List<View>? = null
+  private var keptAt = 0L
+  private var lastEvent = 0L
+  private val fresh30 = 30 * 60_000L
+
+  private fun forgetHome() { kept = null; getSharedPreferences("cache", 0).edit().remove("time_feed").apply() }
+
+  private fun home() {
     inList = false; select(0); scroll.scrollTo(0, 0)
+    val old = kept
+    if (old != null && System.currentTimeMillis() - keptAt < fresh30) {
+      ++request; body.removeAllViews()
+      old.forEach { (it.parent as? android.view.ViewGroup)?.removeView(it); body.addView(it) }
+      return
+    }
+    kept = null
     load("feed", "feed") { json ->
       val o = JSONObject(json); rows = o.getJSONArray("rows"); o.optJSONObject("app")?.let { applyRemote(it) }
       val search = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; background = round(0xFF0A7D55.toInt(), 24); elevation = dp(4).toFloat(); setPadding(dp(16), dp(2), dp(16), dp(2)) }
@@ -291,20 +355,26 @@ class MainActivity : Activity() {
         LinearLayout(this).apply {
           orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
           addView(FrameLayout(context).apply {
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xFFFFE259.toInt(), 0xFFFF7A00.toInt())).apply { shape = GradientDrawable.OVAL }
-            setPadding(dp(3), dp(3), dp(3), dp(3))
-            addView(FrameLayout(context).apply { background = round(card1, 40); setPadding(dp(13), dp(13), dp(13), dp(13)); addView(icon(r, 32)) })
+            background = round(card1, 22); elevation = dp(2).toFloat(); setPadding(dp(15), dp(15), dp(15), dp(15))
+            addView(icon(r, 32))
           }, LinearLayout.LayoutParams(dp(64), dp(64)))
           addView(text(r.getString("name"), 10.5f, ink).apply { gravity = Gravity.CENTER; maxLines = 1; setPadding(0, dp(5), 0, 0) }, LinearLayout.LayoutParams(dp(72), -2))
           setOnClickListener { list(r.getString("name"), "&cat=" + r.getString("slug")) }; pressable()
         }
       })
       section(rows.getJSONObject(0))
-      ordered().filter { !hidden(it.getString("slug")) }.forEach { section(it) }
+      val rest = ordered().filter { !hidden(it.getString("slug")) }
+      val mine = request
+      fun next(i: Int) {
+        if (mine != request || tab != 0 || inList) return
+        if (i < rest.size) { section(rest[i]); body.postDelayed({ next(i + 1) }, 90) }
+        else { kept = (0 until body.childCount).map { body.getChildAt(it) }; keptAt = System.currentTimeMillis() }
+      }
+      body.postDelayed({ next(0) }, 120)
     }
   }
 
-  fun section(r: JSONObject) {
+  private fun section(r: JSONObject) {
     val slug = r.getString("slug"); val name = r.getString("name")
     val line = LinearLayout(this).apply { setPadding(dp(11), dp(3), dp(11), dp(6)) }
     val showcase = FrameLayout(this)
@@ -325,7 +395,7 @@ class MainActivity : Activity() {
       gravity = Gravity.CENTER_VERTICAL; background = round(card1, 22); elevation = dp(2).toFloat(); setPadding(dp(12), dp(9), dp(9), dp(9))
       addView(View(context).apply { background = round(gold, 3) }, LinearLayout.LayoutParams(dp(4), dp(22)).apply { marginEnd = dp(8) })
       addView(if (slug.isEmpty()) vector(R.drawable.ic_star, 0xFFE0A800.toInt(), 26) else icon(r, 28))
-      addView(text(name, 14f, ink).apply { paint.isFakeBoldText = true; setPadding(dp(8), 0, dp(8), 0) }, LinearLayout.LayoutParams(0, -2, 1f))
+      addView(text(name, 14f, ink).apply { setTypeface(font, Typeface.BOLD); setPadding(dp(8), 0, dp(8), 0) }, LinearLayout.LayoutParams(0, -2, 1f))
       val pickText = text(sort.second, 11f, ink).apply { setPadding(dp(6), 0, 0, 0) }
       val pick = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; background = round(if (dark) 0xFF2E2F36.toInt() else 0xFFE2F4EB.toInt(), 16); setPadding(dp(10), dp(6), dp(10), dp(6)); addView(vector(R.drawable.ic_sort, ink, 16)); addView(pickText); pressable() }
       pick.setOnClickListener {
@@ -339,13 +409,13 @@ class MainActivity : Activity() {
       }
       if (slug.isNotEmpty()) addView(pick)
       addView(chip("مشاهده همه", gold, 0xFF1C1C1E.toInt(), 11f).apply { setOnClickListener { list(name, "&cat=$slug&sort=" + sort.first) } }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(6) })
-    }, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(12), dp(14), dp(12), dp(6)) })
+    }, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(12), dp(34), dp(12), dp(10)) })
     fill(r.getJSONArray("items"))
     if (slug.isEmpty()) body.addView(showcase, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(14), 0, dp(14), 0) })
     else body.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; layoutDirection = View.LAYOUT_DIRECTION_RTL; addView(line) })
   }
 
-  fun moreButton(run: () -> Unit) = LinearLayout(this).apply {
+  private fun moreButton(run: () -> Unit) = LinearLayout(this).apply {
     gravity = Gravity.CENTER; setPadding(dp(30), dp(13), dp(30), dp(13))
     background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(0xFFFFE259.toInt(), 0xFFFFCC00.toInt(), 0xFFFF9F1A.toInt())).apply { cornerRadius = dp(30).toFloat() }
     addView(vector(R.drawable.ic_down, 0xFF1B1C22.toInt(), 20)); addView(text("نمایش بیشتر", 13.5f, 0xFF1B1C22.toInt()).apply { setPaddingRelative(dp(8), 0, 0, 0) })
@@ -353,7 +423,7 @@ class MainActivity : Activity() {
   }
 
   // the round button after the last card of a row: loads more in place
-  fun moreTile(line: LinearLayout, slug: String, sort: String, shown: MutableSet<Int>, page: Int) {
+  private fun moreTile(line: LinearLayout, slug: String, sort: String, shown: MutableSet<Int>, page: Int) {
     val label = text("بیشتر", 12f, ink).apply { gravity = Gravity.CENTER; setPadding(0, dp(8), 0, 0) }
     val tile = LinearLayout(this).apply {
       orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
@@ -380,7 +450,7 @@ class MainActivity : Activity() {
     line.addView(tile, LinearLayout.LayoutParams(dp(110), -1))
   }
 
-  fun sortSheet(title: String, current: String, pick: (Pair<String, String>) -> Unit) {
+  private fun sortSheet(title: String, current: String, pick: (Pair<String, String>) -> Unit) {
     val d = android.app.Dialog(this)
     val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL; setPadding(dp(16), dp(16), dp(16), dp(20))
       background = GradientDrawable().apply { setColor(card1); val c = dp(28).toFloat(); cornerRadii = floatArrayOf(c, c, c, c, 0f, 0f, 0f, 0f) } }
@@ -399,7 +469,7 @@ class MainActivity : Activity() {
     d.show(); d.window?.setLayout(-1, -2)
   }
 
-  fun categories() {
+  private fun categories() {
     ++request; inList = false; select(1); body.removeAllViews(); scroll.scrollTo(0, 0)
     val tints = listOf(0xFF4C3FB1 to 0xFF8E7CFF, 0xFF00695C to 0xFF26C6A6, 0xFF6A1B9A to 0xFFC158DC, 0xFF0D47A1 to 0xFF42A5F5, 0xFF1A237E to 0xFF5C6BC0,
       0xFFBF360C to 0xFFFF8A50, 0xFF1B5E20 to 0xFF66BB6A, 0xFFE65100 to 0xFFFFB74D, 0xFF7F2704 to 0xFFE0752D, 0xFF263238 to 0xFF607D8B)
@@ -414,7 +484,7 @@ class MainActivity : Activity() {
         FrameLayout.LayoutParams(dp(54), dp(54), Gravity.TOP or Gravity.START).apply { setMargins(dp(14), dp(14), dp(14), 0) })
       addView(LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
-        addView(text(r.getString("name"), if (wide) 19f else 14.5f, Color.WHITE).apply { paint.isFakeBoldText = true; setSingleLine() })
+        addView(text(r.getString("name"), if (wide) 19f else 14.5f, Color.WHITE).apply { setTypeface(font, Typeface.BOLD); setSingleLine(); setPaddingRelative(0, 0, dp(3), 0) })
         addView(text(fa(r.optInt("count").toString()) + " مطلب", 10.5f, 0xDDFFFFFF.toInt()).apply { background = round(0x33000000, 12); setPadding(dp(9), dp(2), dp(9), dp(2)) }, LinearLayout.LayoutParams(-2, -2))
       }, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START).apply { setMargins(dp(16), 0, dp(16), dp(14)) })
       setOnClickListener { list(r.getString("name"), "&cat=" + r.getString("slug")) }; pressable(); rise(n * 45L)
@@ -429,27 +499,28 @@ class MainActivity : Activity() {
     }
   }
 
-  var badge: TextView? = null
-  lateinit var brand: TextView
-  fun remote(key: String, def: Int) = prefs.getInt("r_$key", def)
-  fun applyRemote(app: JSONObject) {
+  private var badge: TextView? = null
+  private lateinit var brand: TextView
+  private fun remote(key: String, def: Int) = prefs.getInt("r_$key", def)
+  private fun applyRemote(app: JSONObject) {
     val e = prefs.edit()
     listOf("slide", "slides", "every", "theme", "circles").forEach { if (app.has(it)) e.putInt("r_$it", app.getInt(it)) }
     e.putString("brand", app.optString("brand", "VIDEO  PLUGINS"))
     if (!prefs.contains("every") || !prefs.getBoolean("own_every", false)) e.putInt("every", app.optInt("every", 5))
     e.apply(); brand.text = prefs.getString("brand", "")
   }
-  fun events(json: String) = JSONArray(json).let { a -> (a.length() - 1 downTo 0).map { a.getJSONObject(it) }.filter { System.currentTimeMillis() - it.getLong("time") * 1000 < 86_400_000L } }
-  fun showBadge(n: Int) { badge?.apply { text = fa(if (n > 9) "9+" else n.toString()); visibility = if (n > 0) View.VISIBLE else View.GONE } }
-  fun countUnseen() = io.execute {
+  private fun events(json: String) = JSONArray(json).let { a -> (a.length() - 1 downTo 0).map { a.getJSONObject(it) }.filter { System.currentTimeMillis() - it.getLong("time") * 1000 < 86_400_000L } }
+  private fun showBadge(n: Int) { badge?.apply { text = fa(if (n > 9) "9+" else n.toString()); visibility = if (n > 0) View.VISIBLE else View.GONE } }
+  private fun countUnseen() = io.execute {
     try {
       val all = events(Net.api("news&_=" + System.currentTimeMillis()))
       val seen = prefs.getLong("seen", 0)
-      runOnUiThread { if (tab != 2) showBadge(all.count { it.getLong("id") > seen }) }
+      val newest = all.firstOrNull()?.getLong("id") ?: 0L
+      runOnUiThread { if (newest > lastEvent) { if (lastEvent > 0) forgetHome(); lastEvent = newest }; if (tab != 2) showBadge(all.count { it.getLong("id") > seen }) }
     } catch (e: Exception) { }
   }
 
-  fun news(filter: String = "") {
+  private fun news(filter: String = "") {
     inList = false; select(2); scroll.scrollTo(0, 0); showBadge(0)
     val seen = prefs.getLong("seen", 0)
     load("news", "news") { json ->
@@ -477,21 +548,22 @@ class MainActivity : Activity() {
             addView(meta(R.drawable.ic_old, ago(e.getLong("time") * 1000)))
           }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
           addView(text(e.getString("title"), 13.5f, ink).apply { setSingleLine(); ellipsize = android.text.TextUtils.TruncateAt.END; gravity = Gravity.CENTER; setPadding(dp(6), dp(8), dp(6), 0) }, LinearLayout.LayoutParams(-1, -2))
-          setOnClickListener { product(e.getInt("post")) }; pressable(); rise(minOf(i, 6) * 40L)
+          setOnClickListener { web(e.getString("url")) }; pressable(); rise(minOf(i, 6) * 40L)
         }, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(14), dp(6), dp(14), dp(6)) })
       }
     }
   }
 
-  fun repaint() {
+  private fun repaint() {
     val y = Reveal.scrollY
     build(); settings(); scroll.post { scroll.scrollTo(0, y) }; Reveal.play(this)
   }
 
-  fun settings() {
+  private fun settings() {
+    kept = null
     ++request; inList = false; select(3); body.removeAllViews(); scroll.scrollTo(0, 0)
     header("ظاهر برنامه")
-    val current = prefs.getInt("theme", if (remote("theme", 0) == 1) 1 else 2)
+    val current = prefs.getInt("theme", 0)
     val modes = LinearLayout(this).apply { setPadding(dp(10), 0, dp(10), 0) }
     listOf(R.drawable.ic_phone to "خودکار", R.drawable.ic_sun to "روز", R.drawable.ic_moon to "شب").forEachIndexed { i, (res, name) ->
       val on = i == current; val color = if (on) 0xFF1B1C22.toInt() else ink
@@ -591,7 +663,7 @@ class MainActivity : Activity() {
     body.addView(box)
   }
 
-  fun helper(res: Int, title: String, note: String, done: Boolean, run: () -> Unit) {
+  private fun helper(res: Int, title: String, note: String, done: Boolean, run: () -> Unit) {
     val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; background = round(card1, 20); setPadding(dp(14), dp(12), dp(14), dp(12)); setOnClickListener { run() }; pressable() }
     row.addView(vector(res, 0xFF1B1C22.toInt(), 40).apply { background = round(if (done) 0xFF7BE0A8.toInt() else gold, 20); setPadding(dp(9), dp(9), dp(9), dp(9)) })
     row.addView(LinearLayout(this).apply {
@@ -601,15 +673,15 @@ class MainActivity : Activity() {
     body.addView(row, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(14), dp(8), dp(14), 0) })
   }
 
-  fun setup() {
+  private fun setup() {
     if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != 0) requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
   }
-  fun battery() {
+  private fun battery() {
     if (!getSystemService(android.os.PowerManager::class.java).isIgnoringBatteryOptimizations(packageName))
       openSettings(Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
   }
 
-  fun openSettings(i: Intent) {
+  private fun openSettings(i: Intent) {
     try { startActivity(i) } catch (e: Exception) { startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
   }
 
@@ -617,7 +689,7 @@ class MainActivity : Activity() {
     background = round(if (strong) gold else card1, 18); setPadding(dp(20), dp(17), dp(20), dp(17)); setOnClickListener { run() }
   }, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(16), dp(6), dp(16), dp(6)) })
 
-  fun fadeView(root: View, top: Boolean) = object : View(this) {
+  private fun fadeView(root: View, top: Boolean) = object : View(this) {
     val back = backdrop()
     val mask = android.graphics.Paint().apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN) }
     override fun onDraw(c: android.graphics.Canvas) {
@@ -632,7 +704,7 @@ class MainActivity : Activity() {
   }
 
   // pictures and logos are downloaded once and kept on the phone
-  fun cached(url: String): ByteArray {
+  private fun cached(url: String): ByteArray {
     val dir = java.io.File(filesDir, "img").apply { mkdirs() }
     val file = java.io.File(dir, Integer.toHexString(url.hashCode()) + "_" + url.length)
     if (file.length() > 0) return file.readBytes()
@@ -643,22 +715,31 @@ class MainActivity : Activity() {
   }
 
   // full-width cards with "load more"
-  var stories = JSONArray()
-  lateinit var ring: View
-  lateinit var invite: TextView
+  private var stories = JSONArray()
+  private lateinit var ring: View
+  private lateinit var invite: TextView
 
-  fun newest() = (0 until stories.length()).maxOfOrNull { stories.getJSONObject(it).getLong("id") } ?: 0L
-  fun showStory() {
+  private fun newest() = (0 until stories.length()).maxOfOrNull { stories.getJSONObject(it).getLong("id") } ?: 0L
+  private fun showStory() {
     val any = stories.length() > 0
     ring.visibility = if (any) View.VISIBLE else View.GONE
     invite.visibility = if (any && newest() > prefs.getLong("story_seen", 0)) View.VISIBLE else View.GONE
     if (invite.visibility == View.GONE) invite.clearAnimation()
   }
-  fun loadStories() = io.execute {
+  private fun loadStories() = io.execute {
     try { val a = JSONArray(Net.api("stories&_=" + System.currentTimeMillis())); runOnUiThread { stories = a; showStory() } } catch (e: Exception) { }
   }
 
-  fun openStories() {
+  private fun storyFrom(i: Intent) {
+    if (!i.getBooleanExtra("story", false)) return
+    i.removeExtra("story")
+    io.execute {
+      try { val a = JSONArray(Net.api("stories&_=" + System.currentTimeMillis())); runOnUiThread { stories = a; showStory(); openStories() } } catch (e: Exception) { }
+    }
+  }
+  override fun onNewIntent(i: Intent) { super.onNewIntent(i); storyFrom(i) }
+
+  private fun openStories() {
     if (stories.length() == 0) return
     prefs.edit().putLong("story_seen", newest()).apply(); showStory()
     val d = android.app.Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
@@ -683,10 +764,13 @@ class MainActivity : Activity() {
       timer?.removeAllListeners(); timer?.cancel()
       if (i >= stories.length()) { d.dismiss(); return }
       at = maxOf(0, i)
+      val minutes = (System.currentTimeMillis() / 1000 - stories.getJSONObject(at).getLong("id")) / 60
       val story = stories.getJSONObject(at); val link = story.optString("link")
+      Track.send(this, "story", story.getLong("id"))
+      age.post { age.text = fa(if (minutes < 60) "${maxOf(1L, minutes)} دقیقه پیش" else "${minutes / 60} ساعت پیش") + "  ·  " + fa("${at + 1} از ${stories.length()}") }
       picture.setImageDrawable(null); image(picture, story.getString("image"))
       open.visibility = if (link.isEmpty()) View.GONE else View.VISIBLE
-      val go = View.OnClickListener { if (link.isNotEmpty()) { d.dismiss(); web(link) } }
+      val go = View.OnClickListener { if (link.isNotEmpty()) { Track.send(this, "storyclick", story.getLong("id")); d.dismiss(); web(link) } }
       open.setOnClickListener(go)
       fills.forEachIndexed { n, f -> f.scaleX = if (n < at) 1f else 0f }
       timer = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
@@ -697,12 +781,48 @@ class MainActivity : Activity() {
       }
     }
     // the right part goes forward, the left part goes back
-    picture.setOnTouchListener { v, e -> if (e.action == android.view.MotionEvent.ACTION_UP) show(if (e.x > v.width / 3f) at + 1 else at - 1); true }
+    var downAt = 0L; var downY = 0f
+    val chrome = listOf<View>(bars, close)
+    picture.setOnTouchListener { v, e ->
+      when (e.action) {
+        android.view.MotionEvent.ACTION_DOWN -> {   // holding freezes the story
+          downAt = e.eventTime; downY = e.y; timer?.pause()
+          (chrome + open).forEach { it.animate().alpha(0f).setStartDelay(220).setDuration(160).start() }
+        }
+        android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+          (chrome + open).forEach { it.animate().cancel(); it.alpha = 1f }
+          val swiped = e.y - downY > dp(90)
+          timer?.resume()
+          if (swiped) d.dismiss()
+          else if (e.action == android.view.MotionEvent.ACTION_UP && e.eventTime - downAt < 250) show(if (e.x > v.width / 3f) at + 1 else at - 1)
+        }
+      }
+      true
+    }
+    val age = text("", 11f, Color.WHITE).apply { background = round(0x66000000, 14); setPadding(dp(12), dp(5), dp(12), dp(5)) }
+    page.addView(age, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { setMargins(dp(12), dp(30), 0, 0) })
     d.setOnDismissListener { timer?.removeAllListeners(); timer?.cancel() }
     d.setContentView(page); d.show(); show(0)
   }
 
-  fun list(title: String, query: String) {
+  private val waiting = mutableListOf<Pair<ImageView, String>>()
+  private var checking = false
+  private fun later(v: ImageView, url: String) { if (url.isNotEmpty()) { waiting.add(v to url); check() } }
+  private fun check() {
+    if (checking) return
+    checking = true
+    window.decorView.postDelayed({
+      checking = false
+      val h = resources.displayMetrics.heightPixels; val at = IntArray(2)
+      val near = waiting.filter { (v, _) ->
+        if (!v.isShown || v.width == 0) false else { v.getLocationOnScreen(at); at[1] < h * 3 / 2 && at[1] > -h / 2 && at[0] < screenW * 3 / 2 && at[0] + v.width > -screenW / 2 }
+      }
+      near.forEach { waiting.remove(it); image(it.first, it.second) }
+      if (waiting.size > 300) waiting.removeAll { !it.first.isAttachedToWindow }
+    }, 60)
+  }
+
+  private fun list(title: String, query: String) {
     inList = true; scroll.scrollTo(0, 0)
     load("list$query&page=1", null) { json ->
       val a = JSONArray(json)
@@ -771,7 +891,11 @@ class MainActivity : Activity() {
     io.execute {
       try {
         val raw = cached(url)
-        val bmp = BitmapFactory.decodeByteArray(raw, 0, raw.size) ?: return@execute
+        val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(raw, 0, raw.size, size)
+        var sample = 1
+        while (size.outWidth / (sample * 2) >= screenW * 3 / 4) sample *= 2
+        val bmp = BitmapFactory.decodeByteArray(raw, 0, raw.size, BitmapFactory.Options().apply { inSampleSize = sample; inPreferredConfig = android.graphics.Bitmap.Config.RGB_565 }.also { if (url.substringBefore('?').endsWith(".png", true)) it.inPreferredConfig = android.graphics.Bitmap.Config.ARGB_8888 }) ?: return@execute
         images.put(url, bmp); runOnUiThread { v.setImageBitmap(bmp); v.imageAlpha = 0; android.animation.ValueAnimator.ofInt(0, 255).apply { duration = 250; addUpdateListener { v.imageAlpha = it.animatedValue as Int }; start() } }
       } catch (e: Exception) { }
     }

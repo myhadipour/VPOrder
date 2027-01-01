@@ -50,16 +50,7 @@ class WebActivity : Activity() {
         } catch (e: Exception) { }
         return true
       }
-      override fun onPageFinished(v: WebView, url: String) {
-        CookieManager.getInstance().flush()
-        val success = intent.getStringExtra("success").orEmpty(); val failed = intent.getStringExtra("failed").orEmpty()
-        val ok = success.isNotEmpty() && url.startsWith(success)
-        if (ok || (failed.isNotEmpty() && url.startsWith(failed))) {
-          setResult(if (ok) RESULT_OK else RESULT_CANCELED)
-          Toast.makeText(this@WebActivity, if (ok) "بازگشت از پرداخت" else "پرداخت ناموفق بود", Toast.LENGTH_LONG).show()
-          finish()
-        }
-      }
+      override fun onPageFinished(v: WebView, url: String) { CookieManager.getInstance().flush() }
     }
     web.setDownloadListener { url, agent, disposition, mime, _ ->
       try {

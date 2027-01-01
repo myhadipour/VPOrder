@@ -139,6 +139,7 @@ class Slider(a: Activity, private val pages: List<View>, private val delay: Long
   }
 
   override fun onDetachedFromWindow() { removeCallbacks(next); super.onDetachedFromWindow() }
+  override fun onAttachedToWindow() { super.onAttachedToWindow(); removeCallbacks(next); if (delay > 0) postDelayed(next, delay) }
 
   override fun onInterceptTouchEvent(e: MotionEvent): Boolean {
     if (e.action == MotionEvent.ACTION_DOWN) downX = e.x
