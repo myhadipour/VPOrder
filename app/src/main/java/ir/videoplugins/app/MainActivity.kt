@@ -309,9 +309,7 @@ class MainActivity : Activity() {
         android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> parent?.requestDisallowInterceptTouchEvent(false) }
       v.onTouchEvent(e)
     }
-    viewTreeObserver.addOnGlobalLayoutListener(object : android.view.ViewTreeObserver.OnGlobalLayoutListener {
-      override fun onGlobalLayout() { if (width > 0 && line.width > width) { scrollTo(line.width - width, 0); viewTreeObserver.removeOnGlobalLayoutListener(this) } }
-    })
+    post { if (line.width > width) scrollTo(line.width - width, 0) }
   }
 
   private fun strip(views: List<View>) {
@@ -347,12 +345,18 @@ class MainActivity : Activity() {
 
   private fun forgetHome() { kept = null; getSharedPreferences("cache", 0).edit().remove("time_feed").apply() }
 
+  // finds every horizontal strip under a view and snaps it back to its RTL start (the first cards, not the "بیشتر" tile)
+  private fun snapStrips(v: View) {
+    if (v is HorizontalScrollView) { val c = v.getChildAt(0); v.post { if (c != null && c.width > v.width) v.scrollTo(c.width - v.width, 0) else v.scrollTo(0, 0) } }
+    else if (v is android.view.ViewGroup) for (i in 0 until v.childCount) snapStrips(v.getChildAt(i))
+  }
+
   private fun home() {
     inList = false; select(0); scroll.scrollTo(0, 0)
     val old = kept
     if (old != null && System.currentTimeMillis() - keptAt < fresh30) {
       ++request; body.removeAllViews()
-      old.forEach { (it.parent as? android.view.ViewGroup)?.removeView(it); body.addView(it) }
+      old.forEach { (it.parent as? android.view.ViewGroup)?.removeView(it); body.addView(it); snapStrips(it) }
       return
     }
     kept = null
@@ -508,7 +512,7 @@ class MainActivity : Activity() {
       val row = LinearLayout(this).apply { setPadding(dp(9), 0, dp(9), 0); clipToPadding = false; clipChildren = false }
       for (k in 0..1) {
         val r = pair.getOrNull(k)
-        row.addView(if (r == null) View(this) else tile(r, line * 2 + k, false), LinearLayout.LayoutParams(0, dp(148), 1f).apply { setMargins(dp(5), dp(5), dp(5), dp(5)) })
+        row.addView(if (r == null) View(this) else tile(r, line * 2 + k, false), LinearLayout.LayoutParams(0, dp(148), 1f).apply { setMargins(dp(5), dp(9), dp(5), dp(9)) })
       }
       body.addView(row)
     }
