@@ -754,7 +754,7 @@ class MainActivity : Activity() {
       fill
     }
     page.addView(bars, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply { setMargins(dp(10), dp(14), dp(10), 0) })
-    val age = text("", 12f, Color.WHITE)
+    val age = text("", 11f, Color.WHITE).apply { background = round(0x66000000, 14); setPadding(dp(12), dp(5), dp(12), dp(5)) }
     page.addView(age, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { setMargins(dp(12), dp(30), 0, 0) })
     val open = text("مشاهده", 14f, 0xFF1B1C22.toInt()).apply { gravity = Gravity.CENTER; background = round(0xFFFFCC00.toInt(), 28); setPadding(dp(46), dp(13), dp(46), dp(13)) }
     page.addView(open, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(44) })
@@ -801,8 +801,6 @@ class MainActivity : Activity() {
       }
       true
     }
-    val age = text("", 11f, Color.WHITE).apply { background = round(0x66000000, 14); setPadding(dp(12), dp(5), dp(12), dp(5)) }
-    page.addView(age, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { setMargins(dp(12), dp(30), 0, 0) })
     d.setOnDismissListener { timer?.removeAllListeners(); timer?.cancel() }
     d.setContentView(page); d.show(); show(0)
   }
