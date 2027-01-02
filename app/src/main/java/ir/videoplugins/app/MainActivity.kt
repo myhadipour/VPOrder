@@ -72,7 +72,7 @@ class MainActivity : Activity() {
       override fun run() {
         if (!cog.isAttachedToWindow) return
         cog.animate().rotationBy(360f).setDuration(1100).setInterpolator(android.view.animation.AccelerateDecelerateInterpolator()).start()
-        cog.postDelayed(this, 60000)
+        cog.postDelayed(this, 60_000)
       }
     }, 2500)
     top.addView(LinearLayout(this).apply {
@@ -199,18 +199,18 @@ class MainActivity : Activity() {
       pill.layoutParams = pill.layoutParams.apply { width = item.width }
       pill.animate().cancel()
       if (!placed) { pill.translationX = x; pill.scaleX = 0.4f; pill.scaleY = 0.4f; placed = true
-        pill.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(320).setInterpolator(android.view.animation.OvershootInterpolator(1.1f)).start()
+        pill.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(320).setInterpolator(android.view.animation.OvershootInterpolator(2f)).start()
       } else if (moved) {
         pill.alpha = 1f
         pill.animate().translationX(x).setDuration(420).setInterpolator(android.view.animation.OvershootInterpolator(0.6f)).start()
-        // a gentle stretch while travelling, then settle like a drop
+        // stretch while travelling, then settle like a drop
         android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
           duration = 420
-          addUpdateListener { val k = Math.sin(Math.PI * (it.animatedValue as Float)).toFloat(); pill.scaleX = 1f + 0.12f * k; pill.scaleY = 1f - 0.08f * k }
+          addUpdateListener { val k = Math.sin(Math.PI * (it.animatedValue as Float)).toFloat(); pill.scaleX = 1f + 0.1f * k; pill.scaleY = 1f - 0.05f * k }
           start()
         }
-        image.translationY = dp(4).toFloat()
-        image.animate().translationY(0f).setDuration(380).setInterpolator(android.view.animation.OvershootInterpolator(1.5f)).start()
+        image.translationY = dp(9).toFloat()
+        image.animate().translationY(0f).setDuration(460).setInterpolator(android.view.animation.OvershootInterpolator(2f)).start()
       } else pill.translationX = x
     }, 60)
   }
@@ -300,22 +300,10 @@ class MainActivity : Activity() {
     if (more != null) { addView(text("مشاهده همه", 11f, ink).apply { background = round(card1, 14); setPadding(dp(12), dp(4), dp(12), dp(4)) }); setOnClickListener { more() } }
   })
 
-  // a horizontal strip that always rests on its RTL start (the first items), and doesn't fight the page's own vertical scroll
-  private fun hscroll(line: LinearLayout): HorizontalScrollView = HorizontalScrollView(this).apply {
-    isHorizontalScrollBarEnabled = false; layoutDirection = View.LAYOUT_DIRECTION_RTL; overScrollMode = View.OVER_SCROLL_NEVER
-    addView(line)
-    setOnTouchListener { v, e ->
-      when (e.action) { android.view.MotionEvent.ACTION_DOWN -> parent?.requestDisallowInterceptTouchEvent(true)
-        android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> parent?.requestDisallowInterceptTouchEvent(false) }
-      v.onTouchEvent(e)
-    }
-    post { if (line.width > width) scrollTo(line.width - width, 0) }
-  }
-
   private fun strip(views: List<View>) {
-    val line = LinearLayout(this).apply { setPadding(dp(9), dp(3), dp(9), dp(6)); clipToPadding = false }
-    views.forEach { line.addView(it, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(4); marginEnd = dp(4) }) }
-    body.addView(hscroll(line))
+    val line = LinearLayout(this).apply { setPadding(dp(11), dp(3), dp(11), dp(4)); clipToPadding = false }
+    views.forEach { line.addView(it, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(3); marginEnd = dp(3) }) }
+    body.addView(SideStrip(this).apply { isHorizontalScrollBarEnabled = false; layoutDirection = View.LAYOUT_DIRECTION_RTL; addView(line) })
   }
 
   private val sorts = listOf("new" to "جدیدترین", "old" to "قدیمی ترین", "views" to "پربازدیدترین", "comments" to "بیشترین نظر", "random" to "رندوم")
@@ -345,18 +333,12 @@ class MainActivity : Activity() {
 
   private fun forgetHome() { kept = null; getSharedPreferences("cache", 0).edit().remove("time_feed").apply() }
 
-  // finds every horizontal strip under a view and snaps it back to its RTL start (the first cards, not the "بیشتر" tile)
-  private fun snapStrips(v: View) {
-    if (v is HorizontalScrollView) { val c = v.getChildAt(0); v.post { if (c != null && c.width > v.width) v.scrollTo(c.width - v.width, 0) else v.scrollTo(0, 0) } }
-    else if (v is android.view.ViewGroup) for (i in 0 until v.childCount) snapStrips(v.getChildAt(i))
-  }
-
   private fun home() {
     inList = false; select(0); scroll.scrollTo(0, 0)
     val old = kept
     if (old != null && System.currentTimeMillis() - keptAt < fresh30) {
       ++request; body.removeAllViews()
-      old.forEach { (it.parent as? android.view.ViewGroup)?.removeView(it); body.addView(it); snapStrips(it) }
+      old.forEach { (it.parent as? android.view.ViewGroup)?.removeView(it); body.addView(it) }
       return
     }
     kept = null
@@ -371,13 +353,10 @@ class MainActivity : Activity() {
       body.addView(search, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(14), dp(12), dp(14), dp(6)) })
       if (prefs.getInt("own_circles", remote("circles", 1)) == 1) strip(ordered().filter { !hidden(it.getString("slug")) }.map { r ->
         LinearLayout(this).apply {
-          orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-          addView(FrameLayout(context).apply {
-            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(card1); setStroke(dp(1), 0x1A000000) }
-            elevation = dp(1).toFloat(); setPadding(dp(13), dp(13), dp(13), dp(13))
-            addView(icon(r, 30))
-          }, LinearLayout.LayoutParams(dp(60), dp(60)))
-          addView(text(r.getString("name"), 10.5f, ink).apply { gravity = Gravity.CENTER; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(0, dp(5), 0, 0) }, LinearLayout.LayoutParams(dp(68), -2))
+          gravity = Gravity.CENTER_VERTICAL; background = round(card1, 24); setPadding(dp(10), dp(8), dp(14), dp(8))
+          setPaddingRelative(dp(10), dp(8), dp(14), dp(8))
+          addView(icon(r, 26))
+          addView(text(r.getString("name"), 12f, ink).apply { maxLines = 1; setPaddingRelative(dp(8), 0, 0, 0) }, LinearLayout.LayoutParams(-2, -2))
           setOnClickListener { list(r.getString("name"), "&cat=" + r.getString("slug")) }; pressable()
         }
       })
@@ -431,7 +410,7 @@ class MainActivity : Activity() {
     }, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(12), dp(34), dp(12), dp(10)) })
     fill(r.getJSONArray("items"))
     if (slug.isEmpty()) body.addView(showcase, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(14), 0, dp(14), 0) })
-    else body.addView(hscroll(line))
+    else body.addView(SideStrip(this).apply { isHorizontalScrollBarEnabled = false; layoutDirection = View.LAYOUT_DIRECTION_RTL; addView(line) })
   }
 
   private fun moreButton(run: () -> Unit) = LinearLayout(this).apply {
@@ -503,16 +482,16 @@ class MainActivity : Activity() {
         FrameLayout.LayoutParams(dp(54), dp(54), Gravity.TOP or Gravity.START).apply { setMargins(dp(14), dp(14), dp(14), 0) })
       addView(LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
-        addView(text(r.getString("name"), if (wide) 19f else 14.5f, Color.WHITE).apply { setTypeface(font, Typeface.BOLD); setSingleLine(); ellipsize = android.text.TextUtils.TruncateAt.END; setPaddingRelative(0, 0, dp(3), 0) })
+        addView(text(r.getString("name"), 14f, Color.WHITE).apply { setTypeface(font, Typeface.BOLD); maxLines = 2; gravity = Gravity.START }, LinearLayout.LayoutParams(-1, -2))
         addView(text(fa(r.optInt("count").toString()) + " مطلب", 10.5f, 0xDDFFFFFF.toInt()).apply { background = round(0x33000000, 12); setPadding(dp(9), dp(2), dp(9), dp(2)) }, LinearLayout.LayoutParams(-2, -2))
-      }, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START).apply { setMargins(dp(16), 0, dp(16), dp(14)) })
+      }, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { setMargins(dp(12), 0, dp(12), dp(12)) })
       setOnClickListener { list(r.getString("name"), "&cat=" + r.getString("slug")) }; pressable(); rise(n * 45L)
     }
     all.chunked(2).forEachIndexed { line, pair ->
       val row = LinearLayout(this).apply { setPadding(dp(9), 0, dp(9), 0); clipToPadding = false; clipChildren = false }
       for (k in 0..1) {
         val r = pair.getOrNull(k)
-        row.addView(if (r == null) View(this) else tile(r, line * 2 + k, false), LinearLayout.LayoutParams(0, dp(148), 1f).apply { setMargins(dp(5), dp(9), dp(5), dp(9)) })
+        row.addView(if (r == null) View(this) else tile(r, line * 2 + k, false), LinearLayout.LayoutParams(0, dp(148), 1f).apply { setMargins(dp(5), dp(5), dp(5), dp(5)) })
       }
       body.addView(row)
     }
@@ -540,7 +519,7 @@ class MainActivity : Activity() {
   }
 
   private fun news(filter: String = "") {
-    inList = false; select(2); body.removeAllViews(); scroll.scrollTo(0, 0); showBadge(0)
+    inList = false; select(2); scroll.scrollTo(0, 0); showBadge(0)
     val seen = prefs.getLong("seen", 0)
     load("news", "news") { json ->
       val everything = events(json)
@@ -773,14 +752,14 @@ class MainActivity : Activity() {
       fill
     }
     page.addView(bars, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply { setMargins(dp(10), dp(14), dp(10), 0) })
-    val age = text("", 11f, Color.WHITE).apply { background = round(0x66000000, 14); setPadding(dp(12), dp(5), dp(12), dp(5)) }
-    page.addView(age, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { setMargins(dp(12), dp(30), 0, 0) })
     val open = text("مشاهده لینک مطلب", 14f, 0xFF1B1C22.toInt()).apply { gravity = Gravity.CENTER; background = round(0xFFFFCC00.toInt(), 28); setPadding(dp(46), dp(13), dp(46), dp(13)) }
     page.addView(open, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(44) })
     val close = text("بستن", 12f, Color.WHITE).apply { background = round(0x66000000, 16); setPadding(dp(14), dp(6), dp(14), dp(6)); setOnClickListener { d.dismiss() } }
     page.addView(close, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply { setMargins(0, dp(30), dp(12), 0) })
     var at = 0
     var timer: android.animation.ValueAnimator? = null
+    val age = text("", 11f, Color.WHITE).apply { background = round(0x66000000, 14); setPadding(dp(12), dp(5), dp(12), dp(5)) }
+    page.addView(age, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { setMargins(dp(12), dp(30), 0, 0) })
     fun show(i: Int) {
       timer?.removeAllListeners(); timer?.cancel()
       if (i >= stories.length()) { d.dismiss(); return }

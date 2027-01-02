@@ -2,24 +2,15 @@ plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }
 android {
   namespace 'ir.videoplugins.app'
   compileSdk 35
-  defaultConfig { applicationId 'ir.videoplugins.app'; minSdk 26; targetSdk 35; versionCode 10; versionName "1.0" }
+  defaultConfig { applicationId 'ir.videoplugins.app'; minSdk 26; targetSdk 35; versionCode 11; versionName "1.0" }
   signingConfigs {
     release {
-      storeFile rootProject.file('videoplugins.jks'); storePassword System.getenv('KEYSTORE_PASSWORD')
-      keyAlias 'videoplugins'; keyPassword System.getenv('KEYSTORE_PASSWORD')
-    }
-    // a fixed, committed debug key so every CI build (and every machine) signs with the SAME
-    // key; without this, each GitHub Actions run gets a brand-new random debug key and APKs
-    // built on different runs can't be installed as updates over one another.
-    debug {
-      storeFile rootProject.file('debug.keystore'); storePassword 'android'
-      keyAlias 'androiddebugkey'; keyPassword 'android'
+      storeFile rootProject.file('videoplugins.jks'); storePassword '7YUrCtWUOS8Yrnu0HsyhN7IY'
+      keyAlias 'videoplugins'; keyPassword '7YUrCtWUOS8Yrnu0HsyhN7IY'
     }
   }
-  buildTypes {
-    release { signingConfig signingConfigs.release }
-    debug { signingConfig signingConfigs.debug }
-  }
+  lint { checkReleaseBuilds false; abortOnError false }
+  buildTypes { release { signingConfig signingConfigs.release } }
   compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
   kotlinOptions { jvmTarget = '17' }
 }

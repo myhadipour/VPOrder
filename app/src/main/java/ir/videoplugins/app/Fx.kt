@@ -151,3 +151,23 @@ class Slider(a: Activity, private val pages: List<View>, private val delay: Long
     return true
   }
 }
+
+// a sideways row: always begins at the first item, and keeps the finger once the move is horizontal
+class SideStrip(c: android.content.Context) : android.widget.HorizontalScrollView(c) {
+  private var rewind = true
+  private var x0 = 0f
+  private var y0 = 0f
+  override fun onAttachedToWindow() { super.onAttachedToWindow(); rewind = true; requestLayout() }
+  override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+    super.onLayout(changed, l, t, r, b)
+    if (rewind && childCount > 0 && width > 0) { rewind = false; scrollTo(maxOf(0, getChildAt(0).width - width), 0) }
+  }
+  override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+    if (e.actionMasked == MotionEvent.ACTION_DOWN) { x0 = e.x; y0 = e.y }
+    else if (e.actionMasked == MotionEvent.ACTION_MOVE) {
+      val dx = Math.abs(e.x - x0)
+      if (dx > dp(6) && dx > Math.abs(e.y - y0)) parent.requestDisallowInterceptTouchEvent(true)
+    }
+    return super.dispatchTouchEvent(e)
+  }
+}
